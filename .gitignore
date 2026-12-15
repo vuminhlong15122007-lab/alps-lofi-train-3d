@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.DS_Store
+node_modules/
+tmp/
+_tmp_frames/
+*.blend1
+models/blend/*.blend
+outputs/tmp/
+.claimed_shard.json
