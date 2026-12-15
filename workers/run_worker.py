@@ -7,8 +7,8 @@ Splits each VM's Blender 4.2 Cycles shard workload into fast, resumable phases
   --phase stills-1        : Raytraces scenes 01..17 of this shard in Blender 4.2 Cycles + AgX + OIDN
   --phase stills-2        : Raytraces scenes 18..34 of this shard in Blender 4.2 Cycles + AgX + OIDN
   --phase stills-3        : Raytraces scenes 35..50 of this shard + builds 50-scene Cycles Contact Sheet
-  --phase video-1         : Renders Chunk 1/2 (frames 0..90) of this shard's hero Cycles HD MP4
-  --phase video-2         : Renders Chunk 2/2 (frames 90..180) & muxes 48kHz Cozy Lofi + Steam Foley MP4
+  --phase video-1         : Renders Chunk 1/2 (frames 0..180) of this shard's 30fps Cycles HD MP4
+  --phase video-2         : Renders Chunk 2/2 (frames 180..360) & muxes 48kHz Cozy Lofi + Steam Foley MP4
   --phase push            : Writes shard manifest.json and pushes `results/shard-XX` to GitHub
 """
 from __future__ import annotations
@@ -132,11 +132,11 @@ def _render_video_chunk(shard: dict, frame_start: int, frame_end: int):
             "--height",
             "720",
             "--fps",
-            "15",
+            "30",
             "--samples",
-            "14",
+            "16",
             "--fg-samples",
-            "4",
+            "6",
             "--frame-start",
             str(frame_start),
             "--frame-end",
@@ -185,9 +185,9 @@ def main():
         _build_contact_sheet(shard)
 
     if args.phase in ("all", "video-1"):
-        _render_video_chunk(shard, 0, 90)
+        _render_video_chunk(shard, 0, 180)
     if args.phase in ("all", "video-2"):
-        _render_video_chunk(shard, 90, 180)
+        _render_video_chunk(shard, 180, 360)
 
     if args.phase in ("all", "push"):
         out_shard_dir = REPO_ROOT / "outputs" / shard_key

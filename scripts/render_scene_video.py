@@ -28,11 +28,12 @@ def find_blender() -> str:
 def render_single_video(
     scene_id: str,
     out_mp4: Path,
-    duration_sec: float = 16.0,
+    duration_sec: float = 12.0,
     width: int = 1920,
     height: int = 1080,
-    fps: int = 24,
-    samples: int = 15,
+    fps: int = 30,
+    samples: int = 16,
+    fg_samples: int = 6,
 ) -> dict:
     out_mp4 = out_mp4.resolve()
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
@@ -59,6 +60,8 @@ def render_single_video(
         str(fps),
         "--samples",
         str(samples),
+        "--fg-samples",
+        str(fg_samples),
     ]
     subprocess.run(cmd, cwd=str(REPO_ROOT), check=True)
     return {
@@ -141,11 +144,12 @@ def main():
     p = argparse.ArgumentParser(description="Render Pure Blender 4.2 Cycles Alpine Video.")
     p.add_argument("--scene", default="scene_0001")
     p.add_argument("--out", default="outputs/cycles_showcase/scene_0001_alps_cycles_1080p.mp4")
-    p.add_argument("--duration", type=float, default=15.0)
+    p.add_argument("--duration", type=float, default=12.0)
     p.add_argument("--width", type=int, default=1920)
     p.add_argument("--height", type=int, default=1080)
-    p.add_argument("--fps", type=int, default=24)
-    p.add_argument("--samples", type=int, default=15)
+    p.add_argument("--fps", type=int, default=30)
+    p.add_argument("--samples", type=int, default=16)
+    p.add_argument("--fg-samples", type=int, default=6)
     args = p.parse_args()
 
     render_single_video(
@@ -156,6 +160,7 @@ def main():
         height=args.height,
         fps=args.fps,
         samples=args.samples,
+        fg_samples=args.fg_samples,
     )
 
 
