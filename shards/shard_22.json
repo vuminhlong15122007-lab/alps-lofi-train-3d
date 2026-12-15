@@ -1,6 +1,8 @@
 {
   "shard_id": 22,
   "shard_key": "shard_22",
+  "region_id": "siberia_aurora_birch",
+  "region_title": "Siberia: Frozen Birch Forest & Aurora",
   "claim_branch": "claims/shard-22",
   "result_branch": "results/shard-22",
   "expansion_model": {

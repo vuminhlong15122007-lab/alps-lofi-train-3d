@@ -224,6 +224,314 @@ CYCLES_MOOD_PRESETS = {
 }
 
 
+# 12 Global Destination Oil-Painting Palettes (preserves swiss_alps_landwasser 100% identically)
+BIOME_PALETTES = {
+    "swiss_alps_landwasser": {
+        "grass_shadow": "#254124",
+        "grass_mid": "#536E40",
+        "grass_sun": "#96A14D",
+        "scree": "#A9A596",
+        "cliff_shadow": "#5D666F",
+        "cliff_mid": "#A39D8E",
+        "cliff_hi": "#CAC4B5",
+        "cliff_moss": "#576846",
+        "pebble_a": "#6E706A",
+        "pebble_b": "#A39E92",
+        "snow_col": "#ECEEEB",
+        "water_deep": "#2A5260",
+        "water_mid": "#4E828E",
+        "water_foam": "#ECEBE3",
+        "viaduct_c1": "#888276",
+        "viaduct_c2": "#A59E8E",
+        "viaduct_mortar": "#5F5B52",
+        "viaduct_wash": "#6E6B58",
+        "viaduct_grain": "#767267",
+        "rock_shadow": "#606870",
+        "rock_mid": "#A59F90",
+        "rock_hi": "#C9C3B4",
+    },
+    "japan_fuji_sakura": {
+        "grass_shadow": "#234627",
+        "grass_mid": "#4C743E",
+        "grass_sun": "#8CA54E",
+        "scree": "#B2A89C",
+        "cliff_shadow": "#454E59",
+        "cliff_mid": "#757B82",
+        "cliff_hi": "#A4A7A4",
+        "cliff_moss": "#46633D",
+        "pebble_a": "#6A6D70",
+        "pebble_b": "#9E9B94",
+        "snow_col": "#F6F1EC",
+        "water_deep": "#1F4964",
+        "water_mid": "#3D7B91",
+        "water_foam": "#F5EFE8",
+        "viaduct_c1": "#7C7A75",
+        "viaduct_c2": "#9A9790",
+        "viaduct_mortar": "#504E49",
+        "viaduct_wash": "#5B6154",
+        "viaduct_grain": "#6B6A64",
+        "rock_shadow": "#4B525C",
+        "rock_mid": "#7E8388",
+        "rock_hi": "#AAADA9",
+    },
+    "vietnam_haivan_terrace": {
+        "terrace_gold": True,
+        "grass_shadow": "#1D4422",
+        "grass_mid": "#3E7033",
+        "grass_sun": "#C99A32",
+        "scree": "#A68C58",
+        "cliff_shadow": "#5E5B4E",
+        "cliff_mid": "#8D8672",
+        "cliff_hi": "#B9AE92",
+        "cliff_moss": "#436835",
+        "pebble_a": "#8C7D60",
+        "pebble_b": "#BCA97E",
+        "snow_col": "#E5D39E",
+        "water_deep": "#165768",
+        "water_mid": "#30969E",
+        "water_foam": "#F4F2EA",
+        "viaduct_c1": "#8C7E69",
+        "viaduct_c2": "#AA997D",
+        "viaduct_mortar": "#594F41",
+        "viaduct_wash": "#5E6846",
+        "viaduct_grain": "#786C59",
+        "rock_shadow": "#59574B",
+        "rock_mid": "#8C8470",
+        "rock_hi": "#B8AE94",
+    },
+    "scotland_glenfinnan": {
+        "grass_shadow": "#3A2C3B",
+        "grass_mid": "#5D4B51",
+        "grass_sun": "#817245",
+        "scree": "#7E7872",
+        "cliff_shadow": "#444A52",
+        "cliff_mid": "#6A7078",
+        "cliff_hi": "#8D9296",
+        "cliff_moss": "#4A523B",
+        "pebble_a": "#5B5B57",
+        "pebble_b": "#7E7C74",
+        "snow_col": "#E4E8EC",
+        "water_deep": "#1D3846",
+        "water_mid": "#38606E",
+        "water_foam": "#E2E8E9",
+        "viaduct_c1": "#66635C",
+        "viaduct_c2": "#817D74",
+        "viaduct_mortar": "#45423D",
+        "viaduct_wash": "#4D4E42",
+        "viaduct_grain": "#595750",
+        "rock_shadow": "#464B52",
+        "rock_mid": "#6F7479",
+        "rock_hi": "#95999B",
+    },
+    "norway_flam_fjord": {
+        "grass_shadow": "#1D362C",
+        "grass_mid": "#35543E",
+        "grass_sun": "#5F784B",
+        "scree": "#7A8288",
+        "cliff_shadow": "#384452",
+        "cliff_mid": "#626E7B",
+        "cliff_hi": "#939DA5",
+        "cliff_moss": "#3B5741",
+        "pebble_a": "#586069",
+        "pebble_b": "#858E96",
+        "snow_col": "#ECF2F7",
+        "water_deep": "#13324D",
+        "water_mid": "#295D7B",
+        "water_foam": "#E8F0F4",
+        "viaduct_c1": "#6C7278",
+        "viaduct_c2": "#8A9096",
+        "viaduct_mortar": "#454A50",
+        "viaduct_wash": "#4E5B58",
+        "viaduct_grain": "#5D6369",
+        "rock_shadow": "#3D4854",
+        "rock_mid": "#6B7682",
+        "rock_hi": "#9CA4AC",
+    },
+    "usa_grand_canyon": {
+        "red_strata": True,
+        "grass_shadow": "#6E5A36",
+        "grass_mid": "#8D6C42",
+        "grass_sun": "#B7874C",
+        "scree": "#C26D42",
+        "cliff_shadow": "#8A331F",
+        "cliff_mid": "#B9512E",
+        "cliff_hi": "#DA8649",
+        "cliff_moss": "#E8B173",
+        "pebble_a": "#8A5B40",
+        "pebble_b": "#BC845A",
+        "snow_col": "#EFC896",
+        "water_deep": "#5B483A",
+        "water_mid": "#8C6D56",
+        "water_foam": "#E6D7C7",
+        "viaduct_c1": "#8E7560",
+        "viaduct_c2": "#AD937B",
+        "viaduct_mortar": "#5C4B3D",
+        "viaduct_wash": "#735B46",
+        "viaduct_grain": "#806855",
+        "rock_shadow": "#7D3723",
+        "rock_mid": "#B45A36",
+        "rock_hi": "#D98E54",
+    },
+    "italy_amalfi_tuscany": {
+        "grass_shadow": "#324D28",
+        "grass_mid": "#637D3E",
+        "grass_sun": "#A8A64E",
+        "scree": "#C7B89A",
+        "cliff_shadow": "#7A6F61",
+        "cliff_mid": "#B8AA92",
+        "cliff_hi": "#DDD1B8",
+        "cliff_moss": "#5E7241",
+        "pebble_a": "#9E927C",
+        "pebble_b": "#CEC1A6",
+        "snow_col": "#EFE6D2",
+        "water_deep": "#144D79",
+        "water_mid": "#2783AD",
+        "water_foam": "#F7F5EE",
+        "viaduct_c1": "#A8977D",
+        "viaduct_c2": "#C8B89C",
+        "viaduct_mortar": "#746753",
+        "viaduct_wash": "#87795E",
+        "viaduct_grain": "#97876E",
+        "rock_shadow": "#7B6F5F",
+        "rock_mid": "#BAAC93",
+        "rock_hi": "#DFD3B9",
+    },
+    "greece_santorini_aegean": {
+        "grass_shadow": "#4B5B35",
+        "grass_mid": "#758148",
+        "grass_sun": "#A8A462",
+        "scree": "#CFC2AF",
+        "cliff_shadow": "#544943",
+        "cliff_mid": "#8D7F72",
+        "cliff_hi": "#CBC0AE",
+        "cliff_moss": "#6E7551",
+        "pebble_a": "#9A8F82",
+        "pebble_b": "#CFC6B8",
+        "snow_col": "#F4F2EC",
+        "water_deep": "#114A85",
+        "water_mid": "#1E7CAE",
+        "water_foam": "#F7F8FA",
+        "viaduct_c1": "#C7C2B6",
+        "viaduct_c2": "#E3DED1",
+        "viaduct_mortar": "#8E897E",
+        "viaduct_wash": "#9E9688",
+        "viaduct_grain": "#B3ADA1",
+        "rock_shadow": "#584D46",
+        "rock_mid": "#918376",
+        "rock_hi": "#D1C5B2",
+    },
+    "egypt_sahara_oasis": {
+        "desert_sand": True,
+        "grass_shadow": "#2C5228",
+        "grass_mid": "#5A7D3B",
+        "grass_sun": "#D6AD60",
+        "scree": "#E9C882",
+        "cliff_shadow": "#9C713E",
+        "cliff_mid": "#C99B56",
+        "cliff_hi": "#E8C784",
+        "cliff_moss": "#8A6D3B",
+        "pebble_a": "#8C7853",
+        "pebble_b": "#C8AA72",
+        "snow_col": "#F3DFB2",
+        "water_deep": "#1B5264",
+        "water_mid": "#357B8A",
+        "water_foam": "#EDE9DC",
+        "viaduct_c1": "#B8935D",
+        "viaduct_c2": "#D5B37B",
+        "viaduct_mortar": "#7F623B",
+        "viaduct_wash": "#9A7A49",
+        "viaduct_grain": "#AA8753",
+        "rock_shadow": "#99703E",
+        "rock_mid": "#C99B57",
+        "rock_hi": "#EAC985",
+    },
+    "china_guilin_karst": {
+        "grass_shadow": "#1A3D2C",
+        "grass_mid": "#33623F",
+        "grass_sun": "#69894F",
+        "scree": "#8D948A",
+        "cliff_shadow": "#49535B",
+        "cliff_mid": "#798287",
+        "cliff_hi": "#B1B4AC",
+        "cliff_moss": "#3D5E42",
+        "pebble_a": "#69716B",
+        "pebble_b": "#9CA198",
+        "snow_col": "#DCE3DF",
+        "water_deep": "#1D544C",
+        "water_mid": "#3A8174",
+        "water_foam": "#ECF1EB",
+        "viaduct_c1": "#71756B",
+        "viaduct_c2": "#909487",
+        "viaduct_mortar": "#4E524A",
+        "viaduct_wash": "#4D614B",
+        "viaduct_grain": "#62675D",
+        "rock_shadow": "#4A545C",
+        "rock_mid": "#7C8489",
+        "rock_hi": "#B2B6AE",
+    },
+    "siberia_aurora_birch": {
+        "winter_snow": True,
+        "grass_shadow": "#7D9AB8",
+        "grass_mid": "#B4CCE0",
+        "grass_sun": "#EBF2F8",
+        "scree": "#98AEC4",
+        "cliff_shadow": "#3B4756",
+        "cliff_mid": "#657382",
+        "cliff_hi": "#9DB0C4",
+        "cliff_moss": "#5E7994",
+        "pebble_a": "#6B7C8C",
+        "pebble_b": "#B5C8DA",
+        "snow_col": "#F4F8FB",
+        "water_deep": "#1F425A",
+        "water_mid": "#48748C",
+        "water_foam": "#EAF2F7",
+        "viaduct_c1": "#7A8189",
+        "viaduct_c2": "#9CA4AD",
+        "viaduct_mortar": "#4B525B",
+        "viaduct_wash": "#5B6977",
+        "viaduct_grain": "#6A727A",
+        "rock_shadow": "#3E4A59",
+        "rock_mid": "#6B7988",
+        "rock_hi": "#AEC0D2",
+    },
+    "peru_andes_machupicchu": {
+        "grass_shadow": "#1B4427",
+        "grass_mid": "#386E37",
+        "grass_sun": "#7B9B44",
+        "scree": "#97988C",
+        "cliff_shadow": "#50575E",
+        "cliff_mid": "#7D8489",
+        "cliff_hi": "#AFAFA8",
+        "cliff_moss": "#3D6239",
+        "pebble_a": "#696D68",
+        "pebble_b": "#9C9E95",
+        "snow_col": "#EFF2F4",
+        "water_deep": "#255360",
+        "water_mid": "#46818C",
+        "water_foam": "#EEF3F3",
+        "viaduct_c1": "#7A786E",
+        "viaduct_c2": "#989589",
+        "viaduct_mortar": "#4F4E47",
+        "viaduct_wash": "#516147",
+        "viaduct_grain": "#6A685F",
+        "rock_shadow": "#525A61",
+        "rock_mid": "#80878C",
+        "rock_hi": "#B2B4AC",
+    },
+}
+
+TRAIN_LIVERIES = {
+    "swiss_crimson": None,  # Preserves original crimson RhB locomotive & multicolor Swiss coaches
+    "japan_emerald_sakura": {"loco": "#1C4534", "coaches": ["#1F4D3A", "#D97C93", "#EAE3D3", "#265E46"]},
+    "vietnam_coastal_navy": {"loco": "#1B3B59", "coaches": ["#244D73", "#D6A13C", "#9C3B2B", "#1F4762"]},
+    "scotland_royal_scarlet": {"loco": "#8C221E", "coaches": ["#8C221E", "#C89F52", "#6E2024", "#45292D"]},
+    "nordic_polar_blue": {"loco": "#234A72", "coaches": ["#244C74", "#D87C38", "#2B567C", "#B8C2CC"]},
+    "western_iron_copper": {"loco": "#302D2A", "coaches": ["#9E4B2B", "#C88E3F", "#783924", "#8D5432"]},
+    "mediterranean_teal_cream": {"loco": "#1C5A6C", "coaches": ["#1D5C6E", "#DFAB58", "#E6DFCE", "#266D7D"]},
+    "desert_olive_brass": {"loco": "#475B35", "coaches": ["#485C36", "#C99642", "#9A6438", "#5E6E42"]},
+}
+
+
 def configure_oil_painting_compositor(
     scene: bpy.types.Scene,
     preset: dict,
@@ -306,8 +614,10 @@ def setup_cycles_render_and_sky(
     mood_id: str,
     samples: int = 16,
     stroke_size: float = 7.5,
+    region_id: str = "swiss_alps_landwasser",
+    has_aurora: bool = False,
 ) -> dict:
-    """Configure Cycles, AgX, OIDN, Soft Nishita Sky GI + Oil-Painted Cloud Sky & Mist."""
+    """Configure Cycles, AgX, OIDN, Soft Nishita Sky GI + Oil-Painted Cloud/Aurora Sky & Mist."""
     preset = CYCLES_MOOD_PRESETS.get(mood_id, CYCLES_MOOD_PRESETS["alpine_noon"])
 
     scene.render.engine = "CYCLES"
@@ -440,9 +750,87 @@ def setup_cycles_render_and_sky(
     nt.links.new(mix_sky_grad.outputs["Result"], mix_sky_final.inputs["A"])
     nt.links.new(mix_cloud_col.outputs["Result"], mix_sky_final.inputs["B"])
 
+    sky_col_out = mix_sky_final.outputs["Result"]
+
+    # Painted Shimmering Aurora Borealis Ribbons for Polar/Fjord twilight & night scenes
+    if has_aurora and mood_id in ("blue_hour", "snowy_dusk", "starlight_night", "misty_dawn"):
+        aur_map = nt.nodes.new("ShaderNodeMapping")
+        aur_map.inputs["Scale"].default_value = (7.5, 4.0, 0.85)
+        aur_map.inputs["Rotation"].default_value = (0.0, 0.14, 0.22)
+        nt.links.new(ray_dir.outputs["Vector"], aur_map.inputs["Vector"])
+
+        n_aur1 = nt.nodes.new("ShaderNodeTexNoise")
+        n_aur1.inputs["Scale"].default_value = 1.65
+        n_aur1.inputs["Detail"].default_value = 5.0
+        n_aur1.inputs["Distortion"].default_value = 1.45
+        nt.links.new(aur_map.outputs["Vector"], n_aur1.inputs["Vector"])
+
+        n_aur2 = nt.nodes.new("ShaderNodeTexNoise")
+        n_aur2.inputs["Scale"].default_value = 3.2
+        n_aur2.inputs["Detail"].default_value = 4.0
+        n_aur2.inputs["Distortion"].default_value = 0.85
+        nt.links.new(aur_map.outputs["Vector"], n_aur2.inputs["Vector"])
+
+        aur_low = nt.nodes.new("ShaderNodeMapRange")
+        aur_low.inputs["From Min"].default_value = 0.042
+        aur_low.inputs["From Max"].default_value = 0.088
+        aur_low.clamp = True
+        nt.links.new(sep_sky.outputs["Z"], aur_low.inputs["Value"])
+
+        aur_high = nt.nodes.new("ShaderNodeMapRange")
+        aur_high.inputs["From Min"].default_value = 0.115
+        aur_high.inputs["From Max"].default_value = 0.215
+        aur_high.inputs["To Min"].default_value = 1.0
+        aur_high.inputs["To Max"].default_value = 0.0
+        aur_high.clamp = True
+        nt.links.new(sep_sky.outputs["Z"], aur_high.inputs["Value"])
+
+        aur_band = nt.nodes.new("ShaderNodeMath")
+        aur_band.operation = "MULTIPLY"
+        nt.links.new(aur_low.outputs["Result"], aur_band.inputs[0])
+        nt.links.new(aur_high.outputs["Result"], aur_band.inputs[1])
+
+        aur_rib = nt.nodes.new("ShaderNodeMapRange")
+        aur_rib.inputs["From Min"].default_value = 0.46
+        aur_rib.inputs["From Max"].default_value = 0.70
+        aur_rib.inputs["To Min"].default_value = 0.0
+        aur_rib.inputs["To Max"].default_value = 0.88
+        aur_rib.clamp = True
+        nt.links.new(n_aur1.outputs["Fac"], aur_rib.inputs["Value"])
+
+        aur_fac = nt.nodes.new("ShaderNodeMath")
+        aur_fac.operation = "MULTIPLY"
+        nt.links.new(aur_band.outputs["Value"], aur_fac.inputs[0])
+        nt.links.new(aur_rib.outputs["Result"], aur_fac.inputs[1])
+
+        mix_aur_c1 = nt.nodes.new("ShaderNodeMix")
+        mix_aur_c1.data_type = "RGBA"
+        mix_aur_c1.inputs["A"].default_value = hex_rgba("#38E8A0")  # Vivid Aurora emerald-mint
+        mix_aur_c1.inputs["B"].default_value = hex_rgba("#42B8F0")  # Cyan shimmer
+        nt.links.new(n_aur2.outputs["Fac"], mix_aur_c1.inputs["Factor"])
+
+        aur_vio_fac = nt.nodes.new("ShaderNodeMapRange")
+        aur_vio_fac.inputs["From Min"].default_value = 0.56
+        aur_vio_fac.inputs["From Max"].default_value = 0.80
+        aur_vio_fac.clamp = True
+        nt.links.new(n_aur1.outputs["Fac"], aur_vio_fac.inputs["Value"])
+
+        mix_aur_c2 = nt.nodes.new("ShaderNodeMix")
+        mix_aur_c2.data_type = "RGBA"
+        mix_aur_c2.inputs["B"].default_value = hex_rgba("#9A5EE8")  # Upper violet aurora curtain
+        nt.links.new(aur_vio_fac.outputs["Result"], mix_aur_c2.inputs["Factor"])
+        nt.links.new(mix_aur_c1.outputs["Result"], mix_aur_c2.inputs["A"])
+
+        mix_aur_sky = nt.nodes.new("ShaderNodeMix")
+        mix_aur_sky.data_type = "RGBA"
+        nt.links.new(aur_fac.outputs["Value"], mix_aur_sky.inputs["Factor"])
+        nt.links.new(sky_col_out, mix_aur_sky.inputs["A"])
+        nt.links.new(mix_aur_c2.outputs["Result"], mix_aur_sky.inputs["B"])
+        sky_col_out = mix_aur_sky.outputs["Result"]
+
     bg_cam = nt.nodes.new("ShaderNodeBackground")
     bg_cam.inputs["Strength"].default_value = 1.18
-    nt.links.new(mix_sky_final.outputs["Result"], bg_cam.inputs["Color"])
+    nt.links.new(sky_col_out, bg_cam.inputs["Color"])
 
     nt.links.new(lp.outputs["Is Camera Ray"], mix_cam.inputs["Fac"])
     nt.links.new(bg_gi.outputs["Background"], mix_cam.inputs[1])
@@ -461,9 +849,14 @@ def setup_cycles_render_and_sky(
     return preset
 
 
-def make_cycles_terrain_material(water_z: float = -23.5, snowline_z: float = 48.0) -> bpy.types.Material:
-    """Impressionist Oil-Painted Alpine Meadow & Stratified Dolomite Terrain Shader (Zero Voronoi)."""
-    mat = bpy.data.materials.new("CyclesAlpineTerrainOil")
+def make_cycles_terrain_material(
+    water_z: float = -23.5,
+    snowline_z: float = 48.0,
+    region_id: str = "swiss_alps_landwasser",
+) -> bpy.types.Material:
+    """Impressionist Oil-Painted World Biome Terrain Shader (Zero Voronoi)."""
+    pal = BIOME_PALETTES.get(region_id, BIOME_PALETTES["swiss_alps_landwasser"])
+    mat = bpy.data.materials.new(f"CyclesTerrainOil_{region_id}")
     mat.use_nodes = True
     nt = mat.node_tree
     nt.nodes.clear()
@@ -506,11 +899,11 @@ def make_cycles_terrain_material(water_z: float = -23.5, snowline_z: float = 48.
     noise_pigment.inputs["Distortion"].default_value = 0.45
     nt.links.new(geom.outputs["Position"], noise_pigment.inputs["Vector"])
 
-    # 1. Impressionist Alpine Meadow Brushwork + Pale Limestone Scree Patches
+    # 1. Impressionist Meadow / Foliage Brushwork + Patchy Scree
     mix_g1 = nt.nodes.new("ShaderNodeMix")
     mix_g1.data_type = "RGBA"
-    mix_g1.inputs["A"].default_value = hex_rgba("#254124")  # Deep viridian-pine shadow
-    mix_g1.inputs["B"].default_value = hex_rgba("#536E40")  # Muted sage-olive meadow
+    mix_g1.inputs["A"].default_value = hex_rgba(pal["grass_shadow"])
+    mix_g1.inputs["B"].default_value = hex_rgba(pal["grass_mid"])
     nt.links.new(noise_dab.outputs["Fac"], mix_g1.inputs["Factor"])
 
     ochre_fac = nt.nodes.new("ShaderNodeMapRange")
@@ -523,11 +916,52 @@ def make_cycles_terrain_material(water_z: float = -23.5, snowline_z: float = 48.
 
     mix_g2 = nt.nodes.new("ShaderNodeMix")
     mix_g2.data_type = "RGBA"
-    mix_g2.inputs["B"].default_value = hex_rgba("#96A14D")  # Sunlit ochre-meadow brushstroke
+    mix_g2.inputs["B"].default_value = hex_rgba(pal["grass_sun"])
     nt.links.new(ochre_fac.outputs["Result"], mix_g2.inputs["Factor"])
     nt.links.new(mix_g1.outputs["Result"], mix_g2.inputs["A"])
 
-    # Patchy alpine gravel/scree flecks across hillsides so meadows never look like flat smooth paint
+    meadow_out = mix_g2.outputs["Result"]
+
+    if pal.get("terrace_gold"):
+        # Vietnam golden terraced rice-paddy contour stripes following altitude Z
+        wave_tr = nt.nodes.new("ShaderNodeTexWave")
+        wave_tr.wave_type = "BANDS"
+        wave_tr.bands_direction = "Z"
+        wave_tr.inputs["Scale"].default_value = 0.46
+        wave_tr.inputs["Distortion"].default_value = 3.2
+        wave_tr.inputs["Detail"].default_value = 4.0
+        nt.links.new(geom.outputs["Position"], wave_tr.inputs["Vector"])
+
+        tr_mask = nt.nodes.new("ShaderNodeMapRange")
+        tr_mask.inputs["From Min"].default_value = 0.35
+        tr_mask.inputs["From Max"].default_value = 0.78
+        tr_mask.inputs["To Min"].default_value = 0.0
+        tr_mask.inputs["To Max"].default_value = 0.78
+        tr_mask.clamp = True
+        nt.links.new(wave_tr.outputs["Fac"], tr_mask.inputs["Value"])
+
+        mix_tr = nt.nodes.new("ShaderNodeMix")
+        mix_tr.data_type = "RGBA"
+        mix_tr.inputs["B"].default_value = hex_rgba("#D6A83A")
+        nt.links.new(tr_mask.outputs["Result"], mix_tr.inputs["Factor"])
+        nt.links.new(meadow_out, mix_tr.inputs["A"])
+        meadow_out = mix_tr.outputs["Result"]
+
+    if pal.get("desert_sand"):
+        # Keep green palm-oasis bank near water_z, transition above into warm Sahara sand dunes
+        sand_alt = nt.nodes.new("ShaderNodeMapRange")
+        sand_alt.inputs["From Min"].default_value = water_z + 1.8
+        sand_alt.inputs["From Max"].default_value = water_z + 5.2
+        sand_alt.clamp = True
+        nt.links.new(sep_pos.outputs["Z"], sand_alt.inputs["Value"])
+
+        mix_sand = nt.nodes.new("ShaderNodeMix")
+        mix_sand.data_type = "RGBA"
+        mix_sand.inputs["B"].default_value = hex_rgba(pal["cliff_mid"])
+        nt.links.new(sand_alt.outputs["Result"], mix_sand.inputs["Factor"])
+        nt.links.new(meadow_out, mix_sand.inputs["A"])
+        meadow_out = mix_sand.outputs["Result"]
+
     scree_fac = nt.nodes.new("ShaderNodeMapRange")
     scree_fac.inputs["From Min"].default_value = 0.56
     scree_fac.inputs["From Max"].default_value = 0.74
@@ -538,11 +972,11 @@ def make_cycles_terrain_material(water_z: float = -23.5, snowline_z: float = 48.
 
     mix_g3 = nt.nodes.new("ShaderNodeMix")
     mix_g3.data_type = "RGBA"
-    mix_g3.inputs["B"].default_value = hex_rgba("#A9A596")  # Dusty weathered scree gravel
+    mix_g3.inputs["B"].default_value = hex_rgba(pal["scree"])
     nt.links.new(scree_fac.outputs["Result"], mix_g3.inputs["Factor"])
-    nt.links.new(mix_g2.outputs["Result"], mix_g3.inputs["A"])
+    nt.links.new(meadow_out, mix_g3.inputs["A"])
 
-    # 2. Stratified Oil-Painted Dolomite / Granite Cliff Rock (cool slate -> limestone -> chalky ivory + moss wash)
+    # 2. Stratified Oil-Painted Regional Cliff Rock
     map_strata = nt.nodes.new("ShaderNodeMapping")
     map_strata.inputs["Scale"].default_value = (0.16, 0.16, 0.85)
     map_strata.inputs["Rotation"].default_value = (0.0, 0.26, 0.0)
@@ -557,8 +991,8 @@ def make_cycles_terrain_material(water_z: float = -23.5, snowline_z: float = 48.
 
     mix_r1 = nt.nodes.new("ShaderNodeMix")
     mix_r1.data_type = "RGBA"
-    mix_r1.inputs["A"].default_value = hex_rgba("#5D666F")  # Cool blue-slate shadow rock
-    mix_r1.inputs["B"].default_value = hex_rgba("#A39D8E")  # Warm weathered limestone
+    mix_r1.inputs["A"].default_value = hex_rgba(pal["cliff_shadow"])
+    mix_r1.inputs["B"].default_value = hex_rgba(pal["cliff_mid"])
     nt.links.new(noise_strata.outputs["Fac"], mix_r1.inputs["Factor"])
 
     hi_fac = nt.nodes.new("ShaderNodeMapRange")
@@ -571,9 +1005,36 @@ def make_cycles_terrain_material(water_z: float = -23.5, snowline_z: float = 48.
 
     mix_r2 = nt.nodes.new("ShaderNodeMix")
     mix_r2.data_type = "RGBA"
-    mix_r2.inputs["B"].default_value = hex_rgba("#CAC4B5")  # Sunlit chalky ivory limestone
+    mix_r2.inputs["B"].default_value = hex_rgba(pal["cliff_hi"])
     nt.links.new(hi_fac.outputs["Result"], mix_r2.inputs["Factor"])
     nt.links.new(mix_r1.outputs["Result"], mix_r2.inputs["A"])
+
+    cliff_out = mix_r2.outputs["Result"]
+
+    if pal.get("red_strata"):
+        # Grand Canyon crisp horizontal sedimentary red-rock bands along Z
+        wave_st = nt.nodes.new("ShaderNodeTexWave")
+        wave_st.wave_type = "BANDS"
+        wave_st.bands_direction = "Z"
+        wave_st.inputs["Scale"].default_value = 0.34
+        wave_st.inputs["Distortion"].default_value = 1.6
+        wave_st.inputs["Detail"].default_value = 5.0
+        nt.links.new(geom.outputs["Position"], wave_st.inputs["Vector"])
+
+        st_mask = nt.nodes.new("ShaderNodeMapRange")
+        st_mask.inputs["From Min"].default_value = 0.28
+        st_mask.inputs["From Max"].default_value = 0.75
+        st_mask.inputs["To Min"].default_value = 0.0
+        st_mask.inputs["To Max"].default_value = 0.68
+        st_mask.clamp = True
+        nt.links.new(wave_st.outputs["Fac"], st_mask.inputs["Value"])
+
+        mix_st = nt.nodes.new("ShaderNodeMix")
+        mix_st.data_type = "RGBA"
+        mix_st.inputs["B"].default_value = hex_rgba("#E49D5E")
+        nt.links.new(st_mask.outputs["Result"], mix_st.inputs["Factor"])
+        nt.links.new(cliff_out, mix_st.inputs["A"])
+        cliff_out = mix_st.outputs["Result"]
 
     moss_fac = nt.nodes.new("ShaderNodeMapRange")
     moss_fac.inputs["From Min"].default_value = 0.60
@@ -585,11 +1046,11 @@ def make_cycles_terrain_material(water_z: float = -23.5, snowline_z: float = 48.
 
     mix_r3 = nt.nodes.new("ShaderNodeMix")
     mix_r3.data_type = "RGBA"
-    mix_r3.inputs["B"].default_value = hex_rgba("#576846")  # Subtle crevice moss wash
+    mix_r3.inputs["B"].default_value = hex_rgba(pal["cliff_moss"])
     nt.links.new(moss_fac.outputs["Result"], mix_r3.inputs["Factor"])
-    nt.links.new(mix_r2.outputs["Result"], mix_r3.inputs["A"])
+    nt.links.new(cliff_out, mix_r3.inputs["A"])
 
-    # Slope + Gentle Right-Gorge Exposure Blend (0 = Cliff Rock, 1 = Alpine Meadow)
+    # Slope + Gentle Right-Gorge Exposure Blend (0 = Cliff Rock, 1 = Slope Turf)
     x_bias = nt.nodes.new("ShaderNodeMapRange")
     x_bias.inputs["From Min"].default_value = -10.0
     x_bias.inputs["From Max"].default_value = 34.0
@@ -630,11 +1091,11 @@ def make_cycles_terrain_material(water_z: float = -23.5, snowline_z: float = 48.
     nt.links.new(mix_r3.outputs["Result"], mix_slope.inputs["A"])
     nt.links.new(mix_g3.outputs["Result"], mix_slope.inputs["B"])
 
-    # 3. Speckled Painted Riverbank Shingle near water_z
+    # 3. Speckled Painted Riverbank / Shore Shingle near water_z
     mix_pebble = nt.nodes.new("ShaderNodeMix")
     mix_pebble.data_type = "RGBA"
-    mix_pebble.inputs["A"].default_value = hex_rgba("#6E706A")
-    mix_pebble.inputs["B"].default_value = hex_rgba("#A39E92")
+    mix_pebble.inputs["A"].default_value = hex_rgba(pal["pebble_a"])
+    mix_pebble.inputs["B"].default_value = hex_rgba(pal["pebble_b"])
     nt.links.new(noise_pigment.outputs["Fac"], mix_pebble.inputs["Factor"])
 
     bank_mask = nt.nodes.new("ShaderNodeMapRange")
@@ -649,10 +1110,12 @@ def make_cycles_terrain_material(water_z: float = -23.5, snowline_z: float = 48.
     nt.links.new(mix_pebble.outputs["Result"], mix_bank.inputs["A"])
     nt.links.new(mix_slope.outputs["Result"], mix_bank.inputs["B"])
 
-    # 4. High-Altitude Snowline Brushwork
+    # 4. Snowline / Winter Snow Brushwork
+    s_min = (water_z + 0.8) if pal.get("winter_snow") else (snowline_z - 3.5)
+    s_max = (water_z + 4.5) if pal.get("winter_snow") else (snowline_z + 5.5)
     snow_alt = nt.nodes.new("ShaderNodeMapRange")
-    snow_alt.inputs["From Min"].default_value = snowline_z - 3.5
-    snow_alt.inputs["From Max"].default_value = snowline_z + 5.5
+    snow_alt.inputs["From Min"].default_value = s_min
+    snow_alt.inputs["From Max"].default_value = s_max
     snow_alt.clamp = True
     nt.links.new(sep_pos.outputs["Z"], snow_alt.inputs["Value"])
 
@@ -663,7 +1126,7 @@ def make_cycles_terrain_material(water_z: float = -23.5, snowline_z: float = 48.
 
     mix_snow = nt.nodes.new("ShaderNodeMix")
     mix_snow.data_type = "RGBA"
-    mix_snow.inputs["B"].default_value = hex_rgba("#ECEEEB")
+    mix_snow.inputs["B"].default_value = hex_rgba(pal["snow_col"])
     nt.links.new(snow_factor.outputs["Value"], mix_snow.inputs["Factor"])
     nt.links.new(mix_bank.outputs["Result"], mix_snow.inputs["A"])
     nt.links.new(mix_snow.outputs["Result"], bsdf.inputs["Base Color"])
@@ -860,9 +1323,10 @@ def make_cycles_distant_mountain_material(
     return mat
 
 
-def make_cycles_water_material(flow_offset: float = 0.0) -> bpy.types.Material:
-    """Impressionist Slate-Teal Alpine River with Turquoise Brush Streaks & Warm Ivory Rapids."""
-    mat = bpy.data.materials.new("CyclesAlpineRiver")
+def make_cycles_water_material(flow_offset: float = 0.0, region_id: str = "swiss_alps_landwasser") -> bpy.types.Material:
+    """Impressionist World River/Bay/Sea Shader with Painterly Brush Streaks & Ivory Rapids/Foam."""
+    pal = BIOME_PALETTES.get(region_id, BIOME_PALETTES["swiss_alps_landwasser"])
+    mat = bpy.data.materials.new(f"CyclesWater_{region_id}")
     mat.use_nodes = True
     nt = mat.node_tree
     nt.nodes.clear()
@@ -897,13 +1361,13 @@ def make_cycles_water_material(flow_offset: float = 0.0) -> bpy.types.Material:
 
     mix_deep = nt.nodes.new("ShaderNodeMix")
     mix_deep.data_type = "RGBA"
-    mix_deep.inputs["A"].default_value = hex_rgba("#2A5260")
-    mix_deep.inputs["B"].default_value = hex_rgba("#4E828E")
+    mix_deep.inputs["A"].default_value = hex_rgba(pal["water_deep"])
+    mix_deep.inputs["B"].default_value = hex_rgba(pal["water_mid"])
     nt.links.new(n_fine.outputs["Fac"], mix_deep.inputs["Factor"])
 
     mix_col = nt.nodes.new("ShaderNodeMix")
     mix_col.data_type = "RGBA"
-    mix_col.inputs["B"].default_value = hex_rgba("#ECEBE3")  # Warm ivory foam dabs
+    mix_col.inputs["B"].default_value = hex_rgba(pal["water_foam"])  # Warm ivory foam dabs
     nt.links.new(foam_ramp.outputs["Result"], mix_col.inputs["Factor"])
     nt.links.new(mix_deep.outputs["Result"], mix_col.inputs["A"])
     nt.links.new(mix_col.outputs["Result"], bsdf.inputs["Base Color"])
@@ -925,8 +1389,14 @@ def make_cycles_water_material(flow_offset: float = 0.0) -> bpy.types.Material:
     return mat
 
 
-def make_cycles_stone_viaduct_material(name: str, base_hex: str = "#888276") -> bpy.types.Material:
-    """Warm Hand-Painted Ashlar Limestone Viaduct Shader with Soft Umber Mortar & Ochre-Moss Wash."""
+def make_cycles_stone_viaduct_material(
+    name: str,
+    base_hex: str = "#888276",
+    region_id: str = "swiss_alps_landwasser",
+) -> bpy.types.Material:
+    """Warm Hand-Painted Ashlar Viaduct/Masonry Shader tuned per world region."""
+    pal = BIOME_PALETTES.get(region_id, BIOME_PALETTES["swiss_alps_landwasser"])
+    c1_hex = pal["viaduct_c1"] if base_hex == "#888276" else base_hex
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -957,9 +1427,9 @@ def make_cycles_stone_viaduct_material(name: str, base_hex: str = "#888276") -> 
     brick.inputs["Bias"].default_value = 0.0
     brick.inputs["Brick Width"].default_value = 1.35
     brick.inputs["Row Height"].default_value = 0.55
-    brick.inputs["Color1"].default_value = hex_rgba("#888276")
-    brick.inputs["Color2"].default_value = hex_rgba("#A59E8E")
-    brick.inputs["Mortar"].default_value = hex_rgba("#5F5B52")
+    brick.inputs["Color1"].default_value = hex_rgba(c1_hex)
+    brick.inputs["Color2"].default_value = hex_rgba(pal["viaduct_c2"])
+    brick.inputs["Mortar"].default_value = hex_rgba(pal["viaduct_mortar"])
     nt.links.new(comb.outputs["Vector"], brick.inputs["Vector"])
 
     map_streaks = nt.nodes.new("ShaderNodeMapping")
@@ -978,7 +1448,7 @@ def make_cycles_stone_viaduct_material(name: str, base_hex: str = "#888276") -> 
     n_grain.inputs["Distortion"].default_value = 0.4
     nt.links.new(geom.outputs["Position"], n_grain.inputs["Vector"])
 
-    # Gentle ochre-moss weathering wash so blocks harmonize like brush-washed sandstone
+    # Gentle regional patina wash so blocks harmonize like hand-washed stone
     grime_fac = nt.nodes.new("ShaderNodeMapRange")
     grime_fac.inputs["From Min"].default_value = 0.38
     grime_fac.inputs["From Max"].default_value = 0.74
@@ -989,13 +1459,13 @@ def make_cycles_stone_viaduct_material(name: str, base_hex: str = "#888276") -> 
 
     mix_grime = nt.nodes.new("ShaderNodeMix")
     mix_grime.data_type = "RGBA"
-    mix_grime.inputs["B"].default_value = hex_rgba("#6E6B58")
+    mix_grime.inputs["B"].default_value = hex_rgba(pal["viaduct_wash"])
     nt.links.new(grime_fac.outputs["Result"], mix_grime.inputs["Factor"])
     nt.links.new(brick.outputs["Color"], mix_grime.inputs["A"])
 
     mix_grain_col = nt.nodes.new("ShaderNodeMix")
     mix_grain_col.data_type = "RGBA"
-    mix_grain_col.inputs["B"].default_value = hex_rgba("#767267")
+    mix_grain_col.inputs["B"].default_value = hex_rgba(pal["viaduct_grain"])
     grain_fac = nt.nodes.new("ShaderNodeMapRange")
     grain_fac.inputs["From Min"].default_value = 0.30
     grain_fac.inputs["From Max"].default_value = 0.70
@@ -1042,8 +1512,12 @@ def make_cycles_stone_viaduct_material(name: str, base_hex: str = "#888276") -> 
     return mat
 
 
-def make_cycles_rock_outcrop_material(name: str = "CyclesRawAlpineRock") -> bpy.types.Material:
-    """Oil-Painted Stratified Granite/Dolomite Outcrop Shader (Zero Voronoi)."""
+def make_cycles_rock_outcrop_material(
+    name: str = "CyclesRawAlpineRock",
+    region_id: str = "swiss_alps_landwasser",
+) -> bpy.types.Material:
+    """Oil-Painted Stratified Granite/Sandstone/Basalt Outcrop Shader tuned per world region."""
+    pal = BIOME_PALETTES.get(region_id, BIOME_PALETTES["swiss_alps_landwasser"])
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -1075,8 +1549,8 @@ def make_cycles_rock_outcrop_material(name: str = "CyclesRawAlpineRock") -> bpy.
 
     mix_col = nt.nodes.new("ShaderNodeMix")
     mix_col.data_type = "RGBA"
-    mix_col.inputs["A"].default_value = hex_rgba("#606870")  # Cool slate rock shadow
-    mix_col.inputs["B"].default_value = hex_rgba("#A59F90")  # Warm granite midtone
+    mix_col.inputs["A"].default_value = hex_rgba(pal["rock_shadow"])
+    mix_col.inputs["B"].default_value = hex_rgba(pal["rock_mid"])
     nt.links.new(n_strata.outputs["Fac"], mix_col.inputs["Factor"])
 
     hi_fac = nt.nodes.new("ShaderNodeMapRange")
@@ -1089,7 +1563,7 @@ def make_cycles_rock_outcrop_material(name: str = "CyclesRawAlpineRock") -> bpy.
 
     mix_hi = nt.nodes.new("ShaderNodeMix")
     mix_hi.data_type = "RGBA"
-    mix_hi.inputs["B"].default_value = hex_rgba("#C9C3B4")  # Sunlit limestone highlight stroke
+    mix_hi.inputs["B"].default_value = hex_rgba(pal["rock_hi"])
     nt.links.new(hi_fac.outputs["Result"], mix_hi.inputs["Factor"])
     nt.links.new(mix_col.outputs["Result"], mix_hi.inputs["A"])
     nt.links.new(mix_hi.outputs["Result"], bsdf.inputs["Base Color"])
@@ -1294,13 +1768,82 @@ def _apply_weathered_enamel_wear(mat: bpy.types.Material, scale_rgb: float = 0.7
     nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
 
 
-def harmonize_imported_materials(objs: list[bpy.types.Object], kind: str, window_emission: float = 0.15):
-    """Upgrade flat glTF materials on imported meshes for cohesive oil-painting Cycles rendering."""
+def _apply_painterly_brush_finish(
+    mat: bpy.types.Material,
+    tint_spread: float = 0.16,
+    bump_strength: float = 0.22,
+):
+    """Apply matte oil-paint brushstroke modulation [0.78..0.94] + subtle impasto bump to any GLB material."""
+    nt = mat.node_tree
+    bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if bsdf is None or bsdf.inputs["Base Color"].is_linked:
+        return
+
+    base = tuple(bsdf.inputs["Base Color"].default_value)
+    lo = 1.0 - tint_spread
+    hi = min(1.14, 1.0 + tint_spread * 0.72)
+    dark_col = (base[0] * lo, base[1] * lo, base[2] * lo, base[3])
+    light_col = (min(1.0, base[0] * hi), min(1.0, base[1] * hi), min(1.0, base[2] * hi), base[3])
+
+    geom = nt.nodes.new("ShaderNodeNewGeometry")
+    noise = nt.nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 2.8
+    noise.inputs["Detail"].default_value = 4.5
+    noise.inputs["Distortion"].default_value = 1.15
+    nt.links.new(geom.outputs["Position"], noise.inputs["Vector"])
+
+    mix_col = nt.nodes.new("ShaderNodeMix")
+    mix_col.data_type = "RGBA"
+    mix_col.inputs["A"].default_value = dark_col
+    mix_col.inputs["B"].default_value = light_col
+    nt.links.new(noise.outputs["Fac"], mix_col.inputs["Factor"])
+    nt.links.new(mix_col.outputs["Result"], bsdf.inputs["Base Color"])
+
+    rough_map = nt.nodes.new("ShaderNodeMapRange")
+    rough_map.inputs["From Min"].default_value = 0.25
+    rough_map.inputs["From Max"].default_value = 0.75
+    rough_map.inputs["To Min"].default_value = 0.78
+    rough_map.inputs["To Max"].default_value = 0.94
+    rough_map.clamp = True
+    nt.links.new(noise.outputs["Fac"], rough_map.inputs["Value"])
+    nt.links.new(rough_map.outputs["Result"], bsdf.inputs["Roughness"])
+
+    if "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = 0.05
+
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = bump_strength
+    bump.inputs["Distance"].default_value = 0.06
+    nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+
+def harmonize_imported_materials(
+    objs: list[bpy.types.Object],
+    kind: str,
+    window_emission: float = 0.15,
+    region_id: str = "swiss_alps_landwasser",
+    train_livery: str = "swiss_crimson",
+    vehicle_index: int = 0,
+):
+    """Upgrade flat glTF materials on imported meshes for cohesive World-Tour oil-painting Cycles rendering."""
     foliage_spruce = None
     foliage_larch = None
+    foliage_sakura: dict[str, bpy.types.Material] = {}
     stone_viaduct = None
     raw_rock = None
-    processed_train_mats: set[str] = set()
+    processed_mats: set[int] = set()
+    cloned_map: dict[int, bpy.types.Material] = {}
+
+    livery_spec = TRAIN_LIVERIES.get(train_livery)
+    loco_prefixes = ("Mat_RhB_Crimson",)
+    coach_body_keys = (
+        "Mat_Alpine_Fir_Green",
+        "Mat_Mustard_Ochre",
+        "Mat_Swiss_Crimson",
+        "Mat_Slate_Alpine_Teal",
+        "Mat_Rich_Terracotta",
+    )
 
     for obj in objs:
         if obj.type != "MESH" or not obj.data:
@@ -1318,14 +1861,21 @@ def harmonize_imported_materials(objs: list[bpy.types.Object], kind: str, window
                 lum = 0.299 * base[0] + 0.587 * base[1] + 0.114 * base[2]
                 if abs(base[0] - base[2]) < 0.08 and lum > 0.12:
                     if stone_viaduct is None:
-                        stone_viaduct = make_cycles_stone_viaduct_material("CyclesViaductLimestone", "#888276")
+                        stone_viaduct = make_cycles_stone_viaduct_material(
+                            f"CyclesViaductLimestone_{region_id}",
+                            "#888276",
+                            region_id=region_id,
+                        )
                     slot.material = stone_viaduct
 
             elif kind == "rock":
                 base = bsdf.inputs["Base Color"].default_value
                 if not (base[1] > base[0] * 1.15 and base[1] > base[2] * 1.15):
                     if raw_rock is None:
-                        raw_rock = make_cycles_rock_outcrop_material("CyclesRawAlpineRock")
+                        raw_rock = make_cycles_rock_outcrop_material(
+                            f"CyclesRawRock_{region_id}",
+                            region_id=region_id,
+                        )
                     slot.material = raw_rock
 
             elif kind == "flora_spruce":
@@ -1346,6 +1896,41 @@ def harmonize_imported_materials(objs: list[bpy.types.Object], kind: str, window
                         )
                     slot.material = foliage_larch
 
+            elif kind == "flora_sakura":
+                if "Sakura" in m.name:
+                    tier = "deep" if "Deep" in m.name else ("pale" if "Pale" in m.name else "mid")
+                    if tier not in foliage_sakura:
+                        if tier == "deep":
+                            foliage_sakura[tier] = make_cycles_conifer_foliage_material(
+                                "CyclesSakuraDeep", "#7B2643", "#B8496B", "#EB8BA4"
+                            )
+                        elif tier == "pale":
+                            foliage_sakura[tier] = make_cycles_conifer_foliage_material(
+                                "CyclesSakuraPale", "#CF6D8B", "#F3AFC3", "#FCE6EE"
+                            )
+                        else:
+                            foliage_sakura[tier] = make_cycles_conifer_foliage_material(
+                                "CyclesSakuraMid", "#A83E61", "#DE7190", "#FAC6D5"
+                            )
+                    slot.material = foliage_sakura[tier]
+                elif m.as_pointer() not in processed_mats:
+                    processed_mats.add(m.as_pointer())
+                    _apply_painterly_brush_finish(m, tint_spread=0.16, bump_strength=0.22)
+
+            elif kind in ("world_flora", "world_landmark"):
+                cur_em = bsdf.inputs["Emission Strength"].default_value if "Emission Strength" in bsdf.inputs else 0.0
+                if cur_em > 0.1:
+                    bsdf.inputs["Emission Strength"].default_value = max(0.28, window_emission)
+                elif m.as_pointer() not in processed_mats:
+                    processed_mats.add(m.as_pointer())
+                    metallic = bsdf.inputs["Metallic"].default_value
+                    if metallic >= 0.25:
+                        bsdf.inputs["Roughness"].default_value = max(0.45, min(0.72, bsdf.inputs["Roughness"].default_value))
+                        if "Specular IOR Level" in bsdf.inputs:
+                            bsdf.inputs["Specular IOR Level"].default_value = 0.18
+                    else:
+                        _apply_painterly_brush_finish(m, tint_spread=0.16, bump_strength=0.22)
+
             elif kind in ("train", "village"):
                 cur_em = bsdf.inputs["Emission Strength"].default_value if "Emission Strength" in bsdf.inputs else 0.0
                 alpha = bsdf.inputs["Alpha"].default_value if "Alpha" in bsdf.inputs else 1.0
@@ -1354,10 +1939,37 @@ def harmonize_imported_materials(objs: list[bpy.types.Object], kind: str, window
                     if window_emission < 0.45:
                         bsdf.inputs["Base Color"].default_value = hex_rgba("#233238")
                         bsdf.inputs["Roughness"].default_value = 0.08
-                elif kind == "train" and alpha >= 0.95 and m.name not in processed_train_mats:
-                    processed_train_mats.add(m.name)
+                elif kind == "village" and m.as_pointer() not in processed_mats:
+                    processed_mats.add(m.as_pointer())
                     metallic = bsdf.inputs["Metallic"].default_value
                     if metallic < 0.25:
-                        _apply_weathered_enamel_wear(m, scale_rgb=0.78)
+                        _apply_painterly_brush_finish(m, tint_spread=0.14, bump_strength=0.20)
+                elif kind == "train" and alpha >= 0.95:
+                    src_ptr = m.as_pointer()
+                    if src_ptr not in cloned_map:
+                        m_copy = m.copy()
+                        cloned_map[src_ptr] = m_copy
                     else:
-                        bsdf.inputs["Roughness"].default_value = max(0.50, min(0.68, bsdf.inputs["Roughness"].default_value))
+                        m_copy = cloned_map[src_ptr]
+                    slot.material = m_copy
+                    if m_copy.as_pointer() not in processed_mats:
+                        processed_mats.add(m_copy.as_pointer())
+                        bsdf_c = next((n for n in m_copy.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+                        if bsdf_c is not None:
+                            metallic = bsdf_c.inputs["Metallic"].default_value
+                            if metallic < 0.25:
+                                if livery_spec is not None:
+                                    if vehicle_index <= 1 and any(m.name.startswith(p) for p in loco_prefixes):
+                                        col = hex_rgba(livery_spec["loco"])
+                                        if "Dark" in m.name:
+                                            col = (col[0] * 0.45, col[1] * 0.45, col[2] * 0.45, 1.0)
+                                        bsdf_c.inputs["Base Color"].default_value = col
+                                    elif vehicle_index >= 2 and any(k in m.name for k in coach_body_keys):
+                                        coaches = livery_spec["coaches"]
+                                        c_hex = coaches[(vehicle_index - 2) % len(coaches)]
+                                        bsdf_c.inputs["Base Color"].default_value = hex_rgba(c_hex)
+                                _apply_weathered_enamel_wear(m_copy, scale_rgb=0.80 if livery_spec else 0.78)
+                            else:
+                                bsdf_c.inputs["Roughness"].default_value = max(
+                                    0.50, min(0.68, bsdf_c.inputs["Roughness"].default_value)
+                                )

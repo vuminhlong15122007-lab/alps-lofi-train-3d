@@ -1,6 +1,8 @@
 {
   "shard_id": 9,
   "shard_key": "shard_09",
+  "region_id": "norway_flam_fjord",
+  "region_title": "Norway: Flam Fjord & Aurora Waterfalls",
   "claim_branch": "claims/shard-09",
   "result_branch": "results/shard-09",
   "expansion_model": {

@@ -1,6 +1,8 @@
 {
   "shard_id": 7,
   "shard_key": "shard_07",
+  "region_id": "scotland_glenfinnan",
+  "region_title": "Scotland: Glenfinnan Viaduct & Highlands",
   "claim_branch": "claims/shard-07",
   "result_branch": "results/shard-07",
   "expansion_model": {

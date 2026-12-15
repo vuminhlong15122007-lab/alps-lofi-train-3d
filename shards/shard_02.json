@@ -1,6 +1,8 @@
 {
   "shard_id": 2,
   "shard_key": "shard_02",
+  "region_id": "swiss_alps_landwasser",
+  "region_title": "Switzerland: Alps & Matterhorn",
   "claim_branch": "claims/shard-02",
   "result_branch": "results/shard-02",
   "expansion_model": {

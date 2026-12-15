@@ -1,6 +1,8 @@
 {
   "shard_id": 23,
   "shard_key": "shard_23",
+  "region_id": "peru_andes_machupicchu",
+  "region_title": "Peru: Andes Cloud Peaks & Inca Terraces",
   "claim_branch": "claims/shard-23",
   "result_branch": "results/shard-23",
   "expansion_model": {

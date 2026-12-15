@@ -1,6 +1,8 @@
 {
   "shard_id": 5,
   "shard_key": "shard_05",
+  "region_id": "vietnam_haivan_terrace",
+  "region_title": "Vietnam: Hai Van Pass & Golden Terraces",
   "claim_branch": "claims/shard-05",
   "result_branch": "results/shard-05",
   "expansion_model": {

@@ -1,6 +1,8 @@
 {
   "shard_id": 3,
   "shard_key": "shard_03",
+  "region_id": "japan_fuji_sakura",
+  "region_title": "Japan: Mt. Fuji & Kyoto Sakura",
   "claim_branch": "claims/shard-03",
   "result_branch": "results/shard-03",
   "expansion_model": {

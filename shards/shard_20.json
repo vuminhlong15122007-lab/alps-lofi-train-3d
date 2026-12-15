@@ -1,6 +1,8 @@
 {
   "shard_id": 20,
   "shard_key": "shard_20",
+  "region_id": "china_guilin_karst",
+  "region_title": "China: Guilin Misty Karst & Jade River",
   "claim_branch": "claims/shard-20",
   "result_branch": "results/shard-20",
   "expansion_model": {

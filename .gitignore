@@ -8,3 +8,6 @@ _tmp_frames/
 models/blend/*.blend
 outputs/tmp/
 .claimed_shard.json
+.claimed_polish.json
+**/_cycles_tmp_*/
+outputs/qa_inventory_report.json

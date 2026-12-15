@@ -2,6 +2,8 @@
   {
     "shard_id": 1,
     "shard_key": "shard_01",
+    "region_id": "swiss_alps_landwasser",
+    "region_title": "Switzerland: Alps & Matterhorn",
     "expansion_glb": "models/glb/shard_01_glacier_dome_coach.glb",
     "expansion_title": "Glacier Express Curved Glass Dome Coach",
     "start_scene": "scene_0001",
@@ -11,6 +13,8 @@
   {
     "shard_id": 2,
     "shard_key": "shard_02",
+    "region_id": "swiss_alps_landwasser",
+    "region_title": "Switzerland: Alps & Matterhorn",
     "expansion_glb": "models/glb/shard_02_crocodile_ce68_loco.glb",
     "expansion_title": "Swiss Heritage Ce 6/8 Crocodile Articulated Locomotive",
     "start_scene": "scene_0051",
@@ -20,6 +24,8 @@
   {
     "shard_id": 3,
     "shard_key": "shard_03",
+    "region_id": "japan_fuji_sakura",
+    "region_title": "Japan: Mt. Fuji & Kyoto Sakura",
     "expansion_glb": "models/glb/shard_03_rotary_steam_snowplow.glb",
     "expansion_title": "Alpine Rotary Steam Snowplow Car",
     "start_scene": "scene_0101",
@@ -29,6 +35,8 @@
   {
     "shard_id": 4,
     "shard_key": "shard_04",
+    "region_id": "japan_fuji_sakura",
+    "region_title": "Japan: Mt. Fuji & Kyoto Sakura",
     "expansion_glb": "models/glb/shard_04_gondola_cable_cabin.glb",
     "expansion_title": "Swiss Mountain Aerial Gondola Cable Cabin",
     "start_scene": "scene_0151",
@@ -38,6 +46,8 @@
   {
     "shard_id": 5,
     "shard_key": "shard_05",
+    "region_id": "vietnam_haivan_terrace",
+    "region_title": "Vietnam: Hai Van Pass & Golden Terraces",
     "expansion_glb": "models/glb/shard_05_cableway_lattice_pylon.glb",
     "expansion_title": "Steel Lattice Mountain Cableway Support Pylon",
     "start_scene": "scene_0201",
@@ -47,6 +57,8 @@
   {
     "shard_id": 6,
     "shard_key": "shard_06",
+    "region_id": "vietnam_haivan_terrace",
+    "region_title": "Vietnam: Hai Van Pass & Golden Terraces",
     "expansion_glb": "models/glb/shard_06_lakeside_boathouse_pier.glb",
     "expansion_title": "Timber Alpine Lakeside Boathouse & Wooden Pier",
     "start_scene": "scene_0251",
@@ -56,6 +68,8 @@
   {
     "shard_id": 7,
     "shard_key": "shard_07",
+    "region_id": "scotland_glenfinnan",
+    "region_title": "Scotland: Glenfinnan Viaduct & Highlands",
     "expansion_glb": "models/glb/shard_07_alpine_wooden_sailboat.glb",
     "expansion_title": "Classic Lake Lucerne Wooden Gaff Sailboat",
     "start_scene": "scene_0301",
@@ -65,6 +79,8 @@
   {
     "shard_id": 8,
     "shard_key": "shard_08",
+    "region_id": "scotland_glenfinnan",
+    "region_title": "Scotland: Glenfinnan Viaduct & Highlands",
     "expansion_glb": "models/glb/shard_08_snow_avalanche_gallery.glb",
     "expansion_title": "Reinforced Stone & Timber Avalanche Track Gallery",
     "start_scene": "scene_0351",
@@ -74,6 +90,8 @@
   {
     "shard_id": 9,
     "shard_key": "shard_09",
+    "region_id": "norway_flam_fjord",
+    "region_title": "Norway: Flam Fjord & Aurora Waterfalls",
     "expansion_glb": "models/glb/shard_09_stone_mountain_watchtower.glb",
     "expansion_title": "Medieval Graubunden Stone Valley Watchtower",
     "start_scene": "scene_0401",
@@ -83,6 +101,8 @@
   {
     "shard_id": 10,
     "shard_key": "shard_10",
+    "region_id": "norway_flam_fjord",
+    "region_title": "Norway: Flam Fjord & Aurora Waterfalls",
     "expansion_glb": "models/glb/shard_10_alpine_watermill_wheel.glb",
     "expansion_title": "Rustic Timber Creek Watermill with Overshot Wheel",
     "start_scene": "scene_0451",
@@ -92,6 +112,8 @@
   {
     "shard_id": 11,
     "shard_key": "shard_11",
+    "region_id": "usa_grand_canyon",
+    "region_title": "USA: Grand Canyon Red-Rock Gorge",
     "expansion_glb": "models/glb/shard_11_covered_timber_footbridge.glb",
     "expansion_title": "Traditional Swiss Covered Timber Gorge Footbridge",
     "start_scene": "scene_0501",
@@ -101,6 +123,8 @@
   {
     "shard_id": 12,
     "shard_key": "shard_12",
+    "region_id": "usa_grand_canyon",
+    "region_title": "USA: Grand Canyon Red-Rock Gorge",
     "expansion_glb": "models/glb/shard_12_flatbed_log_wagon.glb",
     "expansion_title": "Staked Railway Flatbed Wagon Loaded with Spruce Logs",
     "start_scene": "scene_0551",
@@ -110,6 +134,8 @@
   {
     "shard_id": 13,
     "shard_key": "shard_13",
+    "region_id": "italy_amalfi_tuscany",
+    "region_title": "Italy: Amalfi Coast & Tuscany Hills",
     "expansion_glb": "models/glb/shard_13_swiss_milk_tank_wagon.glb",
     "expansion_title": "Vintage Silver-Blue Swiss Alpine Dairy Tank Wagon",
     "start_scene": "scene_0601",
@@ -119,6 +145,8 @@
   {
     "shard_id": 14,
     "shard_key": "shard_14",
+    "region_id": "italy_amalfi_tuscany",
+    "region_title": "Italy: Amalfi Coast & Tuscany Hills",
     "expansion_glb": "models/glb/shard_14_grand_mountain_hotel.glb",
     "expansion_title": "Belle-Epoque Alpine Grand Palace Hotel",
     "start_scene": "scene_0651",
@@ -128,6 +156,8 @@
   {
     "shard_id": 15,
     "shard_key": "shard_15",
+    "region_id": "greece_santorini_aegean",
+    "region_title": "Greece: Santorini Blue Domes & Aegean Sea",
     "expansion_glb": "models/glb/shard_15_timber_hay_barn.glb",
     "expansion_title": "Sun-Darkened Larch Log Mountain Hay Barn",
     "start_scene": "scene_0701",
@@ -137,6 +167,8 @@
   {
     "shard_id": 16,
     "shard_key": "shard_16",
+    "region_id": "greece_santorini_aegean",
+    "region_title": "Greece: Santorini Blue Domes & Aegean Sea",
     "expansion_glb": "models/glb/shard_16_wayside_alpine_shrine.glb",
     "expansion_title": "Carved Timber Wayside Mountain Chapel Shrine",
     "start_scene": "scene_0751",
@@ -146,6 +178,8 @@
   {
     "shard_id": 17,
     "shard_key": "shard_17",
+    "region_id": "egypt_sahara_oasis",
+    "region_title": "Egypt: Sahara Dunes, Oasis & Pyramids",
     "expansion_glb": "models/glb/shard_17_roman_aqueduct_ruin.glb",
     "expansion_title": "Weathered Ancient Stone Valley Aqueduct Ruin",
     "start_scene": "scene_0801",
@@ -155,6 +189,8 @@
   {
     "shard_id": 18,
     "shard_key": "shard_18",
+    "region_id": "egypt_sahara_oasis",
+    "region_title": "Egypt: Sahara Dunes, Oasis & Pyramids",
     "expansion_glb": "models/glb/shard_18_trackside_signal_box.glb",
     "expansion_title": "Two-Story Half-Timbered Railway Interlocking Signal Box",
     "start_scene": "scene_0851",
@@ -164,6 +200,8 @@
   {
     "shard_id": 19,
     "shard_key": "shard_19",
+    "region_id": "china_guilin_karst",
+    "region_title": "China: Guilin Misty Karst & Jade River",
     "expansion_glb": "models/glb/shard_19_steam_water_crane.glb",
     "expansion_title": "Cast-Iron Swiveling Steam Locomotive Water Crane & Tank",
     "start_scene": "scene_0901",
@@ -173,6 +211,8 @@
   {
     "shard_id": 20,
     "shard_key": "shard_20",
+    "region_id": "china_guilin_karst",
+    "region_title": "China: Guilin Misty Karst & Jade River",
     "expansion_glb": "models/glb/shard_20_coal_coaling_stage.glb",
     "expansion_title": "Timber & Steel Depot Coaling Stage with Hoist Derrick",
     "start_scene": "scene_0951",
@@ -182,6 +222,8 @@
   {
     "shard_id": 21,
     "shard_key": "shard_21",
+    "region_id": "siberia_aurora_birch",
+    "region_title": "Siberia: Frozen Birch Forest & Aurora",
     "expansion_glb": "models/glb/shard_21_lowpoly_red_deer_stag.glb",
     "expansion_title": "Artisanal Low-Poly Alpine Red Deer Stag with Antlers",
     "start_scene": "scene_1001",
@@ -191,6 +233,8 @@
   {
     "shard_id": 22,
     "shard_key": "shard_22",
+    "region_id": "siberia_aurora_birch",
+    "region_title": "Siberia: Frozen Birch Forest & Aurora",
     "expansion_glb": "models/glb/shard_22_lowpoly_alpine_ibex.glb",
     "expansion_title": "Artisanal Low-Poly Swiss Ibex Perched on Granite Crag",
     "start_scene": "scene_1051",
@@ -200,6 +244,8 @@
   {
     "shard_id": 23,
     "shard_key": "shard_23",
+    "region_id": "peru_andes_machupicchu",
+    "region_title": "Peru: Andes Cloud Peaks & Inca Terraces",
     "expansion_glb": "models/glb/shard_23_vintage_hot_air_balloon.glb",
     "expansion_title": "Striped Vintage Alpine Valley Hot-Air Balloon",
     "start_scene": "scene_1101",
@@ -209,6 +255,8 @@
   {
     "shard_id": 24,
     "shard_key": "shard_24",
+    "region_id": "peru_andes_machupicchu",
+    "region_title": "Peru: Andes Cloud Peaks & Inca Terraces",
     "expansion_glb": "models/glb/shard_24_peak_observatory_dome.glb",
     "expansion_title": "High-Altitude Sphinx-Style Mountain Observatory Dome",
     "start_scene": "scene_1151",

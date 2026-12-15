@@ -1,6 +1,8 @@
 {
   "shard_id": 13,
   "shard_key": "shard_13",
+  "region_id": "italy_amalfi_tuscany",
+  "region_title": "Italy: Amalfi Coast & Tuscany Hills",
   "claim_branch": "claims/shard-13",
   "result_branch": "results/shard-13",
   "expansion_model": {

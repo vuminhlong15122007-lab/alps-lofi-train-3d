@@ -109,6 +109,9 @@ def import_glb_prototype(
     harmonize_kind: str | None = None,
     window_emission: float = 0.15,
     join_static: bool = True,
+    region_id: str = "swiss_alps_landwasser",
+    train_livery: str = "swiss_crimson",
+    vehicle_index: int = 0,
 ) -> list[bpy.types.Object]:
     glb_path = REPO_ROOT / "models" / "glb" / f"{slug}.glb"
     if not glb_path.exists():
@@ -117,7 +120,14 @@ def import_glb_prototype(
     bpy.ops.import_scene.gltf(filepath=str(glb_path))
     added = [o for o in bpy.data.objects if o not in before]
     if harmonize_kind:
-        harmonize_imported_materials(added, harmonize_kind, window_emission=window_emission)
+        harmonize_imported_materials(
+            added,
+            harmonize_kind,
+            window_emission=window_emission,
+            region_id=region_id,
+            train_livery=train_livery,
+            vehicle_index=vehicle_index,
+        )
 
     if join_static:
         bpy.context.view_layer.update()
@@ -222,38 +232,154 @@ def instantiate_prototype(
     return parent_root
 
 
-def build_height_sampler(spec: dict, bridge_half: float, track_y_fn):
-    """Rolling Alpine V-gorge heightfield with rugged rock crags and calm open sky horizon."""
+def build_height_sampler(spec: dict, bridge_half: float, track_y_fn, water_z: float | None = None):
+    """Multi-Biome World Terrain Heightfield supporting all 12 destinations and 7 stage topologies."""
     seed = int(spec["seed"])
+    region_id = spec["region"]["id"]
+    stage_layout = spec["topology"].get("stage_layout", "grand_viaduct")
     canyon_depth = float(spec["region"]["canyon_depth"])
+    eff_water_z = float(water_z) if water_z is not None else (-canyon_depth + 0.35)
     ridge_h = float(spec["region"]["ridge_height"])
+    has_lake = bool(spec["region"].get("has_lake", False))
 
     def sample_z(x: float, y: float) -> float:
         rx = river_center_x(y, seed)
         ty = track_y_fn(x)
         dy_track = y - ty
 
-        # Gorge V-notch behind the viaduct (Y > 0)
+        hills = fbm2(x * 0.017 + 2.1, y * 0.017 - 1.3, seed, 4)
+        ridge = ridged_fbm2(x * 0.011 - 1.4, y * 0.011 + 2.7, seed + 307, 4)
+        crag = fbm2(x * 0.045, y * 0.045, seed + 709, 3) * 2.4 + (ridged_fbm2(x * 0.09, y * 0.09, seed + 911, 3) - 0.5) * 1.4
+
+        # ------------------------------------------------------------------
+        # Topology A: Ground-Level Meadow Valley / Japan Plain / Sahara Oasis / Siberia Taiga
+        # ------------------------------------------------------------------
+        if stage_layout == "ground_level_meadow_valley":
+            if region_id == "egypt_sahara_oasis":
+                dune_wave = math.sin(x * 0.048 + y * 0.026 + (seed % 7)) * 1.65 + math.sin(x * 0.019 - y * 0.032) * 2.2
+                z = -2.2 + dune_wave + (hills - 0.5) * 4.8
+                # Carve calm sparkling desert oasis pool in the foreground right/center
+                oasis_r2 = ((x - 14.0) / 26.0) ** 2 + ((y + 24.0) / 17.0) ** 2
+                oasis_mask = math.exp(-(oasis_r2 * 1.35))
+                z = z * (1.0 - oasis_mask) + (eff_water_z - 1.35) * oasis_mask
+                # Gentle flat desert floor behind y > 22 so the 3 Giza Pyramids sit flush!
+                pyr_flat = min(1.0, max(0.0, (y - 18.0) / 36.0))
+                z = z * (1.0 - pyr_flat * 0.72) + (-1.8) * (pyr_flat * 0.72)
+            elif region_id == "siberia_aurora_birch":
+                # Soft snowdrifts + forested outer taiga banks with wide central aurora sky view
+                drift = math.sin(x * 0.035 + y * 0.02) * 0.85 + (hills - 0.5) * 4.2
+                flank = min(1.0, max(0.0, (abs(x) - 26.0) / 48.0))
+                flank_s = flank * flank * (3.0 - 2.0 * flank)
+                depth_s = min(1.0, max(0.0, (y - 10.0) / 48.0))
+                z = -2.1 + drift + flank_s * (6.5 + depth_s * 11.0 + ridge * 5.0)
+                stream_mask = math.exp(-(((x - rx) / 9.5) ** 2))
+                z = z * (1.0 - stream_mask * 0.88) + (eff_water_z - 1.3) * (stream_mask * 0.88)
+            else:
+                # Lush Kyoto Sakura plain / Alpine meadow / World valley (track rides a low 2m berm)
+                flank = min(1.0, max(0.0, (abs(x) - 28.0) / 44.0))
+                flank_s = flank * flank * (3.0 - 2.0 * flank)
+                depth_s = min(1.0, max(0.0, (y - 12.0) / 50.0))
+                side_hill = flank_s * (9.5 + ridge * 13.5 + crag * 0.7) * (0.42 + 0.58 * depth_s)
+                fore_undul = (hills - 0.45) * 3.8 + crag * 0.35
+                # Keep central Fuji vista open (abs(x) < 22) and calm foreground lake around (rx, -20)
+                center_clear = math.exp(-((x / 26.0) ** 2))
+                z = -2.35 + fore_undul + side_hill * (1.0 - 0.55 * center_clear)
+                # Foreground + midground reflective stream / Kyoto Torii pond wrapping curved track
+                lake_back = math.exp(-(((x + 10.0) / 22.0) ** 2 + ((y - 16.0) / 13.0) ** 2)) if has_lake else 0.0
+                lake_fore = math.exp(-(((x + 8.0) / 26.0) ** 2 + ((y + 24.0) / 14.0) ** 2)) if has_lake else 0.0
+                lake_mask = max(lake_back, lake_fore)
+                stream_mask = math.exp(-(((x - rx) / 8.5) ** 2))
+                water_m = min(1.0, max(stream_mask * 0.85, lake_mask))
+                z = z * (1.0 - water_m) + (eff_water_z - 1.4) * water_m
+
+            # Subtle ballast berm corridor seamlessly raising terrain to z=-0.03 right under track
+            emb_mask = math.exp(-((dy_track / 5.4) ** 2))
+            if emb_mask > 0.005:
+                z = z * (1.0 - emb_mask * 0.94) + (-0.03) * (emb_mask * 0.94)
+            return z
+
+        # ------------------------------------------------------------------
+        # Topology B: Coastal Cliff Causeway (Vietnam Hai Van / Italy Amalfi / China Guilin / Bay)
+        # ------------------------------------------------------------------
+        if stage_layout == "coastal_cliff_causeway":
+            # Drop steeply below water_z immediately in front of seawall (dy_track < -1.8) so sea laps against masonry & arches
+            sea_transition = min(1.0, max(0.0, (dy_track + 3.2) / 5.2))
+            sea_s = sea_transition * sea_transition * (3.0 - 2.0 * sea_transition)
+            sea_z = eff_water_z - 2.6 - max(0.0, -dy_track - 4.0) * 0.10
+            cliff_t = min(1.0, max(0.0, (dy_track - 1.5) / 46.0))
+            cliff_s = cliff_t * cliff_t * (3.0 - 2.0 * cliff_t)
+            land_h = 2.0 + cliff_s * (26.0 + hills * 14.0 + ridge * min(22.0, ridge_h * 0.30)) + crag * 0.9
+            if region_id == "vietnam_haivan_terrace":
+                terraced = math.floor(land_h / 2.2) * 2.2 + 1.1
+                land_h = land_h * 0.62 + terraced * 0.38
+            elif region_id == "china_guilin_karst":
+                k1 = 22.0 * math.exp(-(((x + 42.0) / 24.0) ** 2 + ((y - 68.0) / 24.0) ** 2))
+                k2 = 25.0 * math.exp(-(((x - 36.0) / 26.0) ** 2 + ((y - 76.0) / 26.0) ** 2))
+                land_h += (k1 + k2) * cliff_s
+
+            z = sea_z * (1.0 - sea_s) + land_h * sea_s
+            is_tun = (x < 0 and spec["topology"]["left_tunnel"]) or (x > 0 and spec["topology"]["right_tunnel"])
+            if is_tun and abs(x) > bridge_half - 1.0 and dy_track > -3.2:
+                into = min(1.0, max(0.0, (abs(x) - (bridge_half + 0.5)) / 18.0))
+                into_s = into * into * (3.0 - 2.0 * into)
+                headland_z = 9.5 + hills * 12.0 + into_s * 16.0
+                z = z * (1.0 - into_s * 0.92) + max(z, headland_z) * (into_s * 0.92)
+            return z
+
+        # ------------------------------------------------------------------
+        # Topology C: Village Station Crossing & Harbor Promenade (Greece Santorini / Stations)
+        # ------------------------------------------------------------------
+        if stage_layout == "village_station_crossing":
+            harbor_t = min(1.0, max(0.0, (dy_track + 4.4) / 5.0))
+            harbor_s = harbor_t * harbor_t * (3.0 - 2.0 * harbor_t)
+            sea_z = eff_water_z - 2.4
+            back_t = min(1.0, max(0.0, (dy_track - 12.0) / 44.0))
+            back_s = back_t * back_t * (3.0 - 2.0 * back_t)
+            town_terrace = 0.2 + hills * 3.0 + back_s * (16.0 + ridge * 16.0) + crag * 0.65
+            if x < -18.0 and y > -12.0:
+                town_terrace += min(1.0, (-x - 18.0) / 24.0) * 5.5
+            z = sea_z * (1.0 - harbor_s) + town_terrace * harbor_s
+            plaza_x = max(0.0, 1.0 - abs(x) / 56.0)
+            plaza_y = math.exp(-(((dy_track - 6.0) / 8.5) ** 2))
+            plaza_m = plaza_x * plaza_y
+            z = z * (1.0 - plaza_m * 0.88) + (-0.05) * (plaza_m * 0.88)
+            is_tun = (x < 0 and spec["topology"]["left_tunnel"]) or (x > 0 and spec["topology"]["right_tunnel"])
+            if is_tun and abs(x) > bridge_half - 1.0 and dy_track > -3.2:
+                into = min(1.0, max(0.0, (abs(x) - (bridge_half + 0.5)) / 18.0))
+                into_s = into * into * (3.0 - 2.0 * into)
+                headland_z = 9.0 + hills * 11.0 + into_s * 14.0
+                z = z * (1.0 - into_s * 0.92) + max(z, headland_z) * (into_s * 0.92)
+            return z
+
+        # ------------------------------------------------------------------
+        # Topology D: Dramatic Canyon / Viaduct / Truss Bridge / Tunnel Ledge
+        # ------------------------------------------------------------------
         gorge_w = 24.0 + max(0.0, 16.0 - y * 0.06)
+        if region_id == "norway_flam_fjord":
+            gorge_w += 10.0  # Wider dark fjord channel beneath cliffs
         dx_abs = abs(x - rx)
         v_wall = min(1.0, max(0.0, (dx_abs - 5.5) / max(18.0, gorge_w + 22.0)))
         v_smooth = v_wall * v_wall * (3.0 - 2.0 * v_wall)
 
-        hills = fbm2(x * 0.017 + 2.1, y * 0.017 - 1.3, seed, 4)
-        ridge = ridged_fbm2(x * 0.011 - 1.4, y * 0.011 + 2.7, seed + 307, 4)
-        # Medium-high frequency crag displacement for genuine geological hillside silhouette
-        crag = fbm2(x * 0.045, y * 0.045, seed + 709, 3) * 2.4 + (ridged_fbm2(x * 0.09, y * 0.09, seed + 911, 3) - 0.5) * 1.4
-
-        # Back valley mountain walls (computed smoothly across entire domain)
         depth_gain = min(1.0, max(0.0, (y - 2.0) / 50.0))
         is_right_wall = (x > rx + 4.0) and (x < rx + 70.0) and (10.0 <= y <= 100.0)
         slope_boost = 1.24 if is_right_wall else 1.0
         raw_elev = (12.0 + hills * 19.0 + ridge * min(24.0, ridge_h * 0.34)) * slope_boost * (0.48 + 0.52 * depth_gain)
         capped_elev = 32.0 * math.tanh(raw_elev / 30.0) + (hills - 0.45) * 7.5
         wall_elev = v_smooth * (canyon_depth + capped_elev)
+
+        if region_id == "usa_grand_canyon":
+            # Stepped sedimentary sandstone cliff shelves
+            step_h = 5.2
+            stepped = math.floor(wall_elev / step_h) * step_h + step_h * 0.35
+            wall_elev = wall_elev * 0.42 + stepped * 0.58
+        elif region_id == "china_guilin_karst":
+            k_left = 24.0 * math.exp(-(((x + 48.0) / 22.0) ** 2 + ((y - 66.0) / 22.0) ** 2))
+            k_right = 26.0 * math.exp(-(((x - 46.0) / 22.0) ** 2 + ((y - 72.0) / 22.0) ** 2))
+            wall_elev += k_left + k_right
+
         z_back = -canyon_depth + wall_elev + crag
 
-        # Foreground & directly under viaduct: gentle grassy knolls framing lower piers smoothly
         knoll_mask = min(1.0, max(0.0, (dx_abs - 13.0) / 34.0))
         knoll_smooth = knoll_mask * knoll_mask * (3.0 - 2.0 * knoll_mask)
         fore_mound = knoll_smooth * (13.0 + hills * 7.5)
@@ -264,17 +390,20 @@ def build_height_sampler(spec: dict, bridge_half: float, track_y_fn):
         z_arch_floor = min(z_fore, -7.2 - (1.0 - knoll_smooth) * 12.0)
         z_fore = z_fore * (1.0 - arch_dip) + z_arch_floor * arch_dip
 
-        # Seamless cubic Hermite blend across y in [-10.0, 26.0] (eliminates straight hillside seam)
         t_y = min(1.0, max(0.0, (y + 10.0) / 36.0))
         s_y = t_y * t_y * (3.0 - 2.0 * t_y)
         z = z_fore * (1.0 - s_y) + z_back * s_y
 
-        # Carve winding mountain stream bed at gorge bottom
         river_dist = abs(x - rx)
-        stream_mask = math.exp(-((river_dist / 7.2) ** 2))
-        z = z * (1.0 - stream_mask * 0.92) + (-canyon_depth - 1.45) * (stream_mask * 0.92)
+        stream_w = 13.5 if region_id == "norway_flam_fjord" else 7.2
+        stream_mask = math.exp(-((river_dist / stream_w) ** 2))
+        z = z * (1.0 - stream_mask * 0.92) + (eff_water_z - 1.8) * (stream_mask * 0.92)
 
-        # Smoothstep railway embankment shelves outside bridge_half (flush under ballast, zero crease!)
+        # Mountain cliff rising solidly behind track for Norway/mountain tunnel ledges
+        if stage_layout == "mountain_tunnel_ledge" and y > ty + 3.0:
+            wall_back = min(1.0, (y - ty - 3.0) / 20.0)
+            z = max(z, 2.0 + wall_back * (26.0 + hills * 12.0))
+
         tx_emb = min(1.0, max(0.0, (abs(x) - (bridge_half - 6.0)) / 10.0))
         sx = tx_emb * tx_emb * (3.0 - 2.0 * tx_emb)
         if sx > 0.0:
@@ -334,40 +463,81 @@ def build_smooth_terrain_mesh(
     return obj
 
 
+DISTANT_MOUNTAIN_PROFILES = {
+    "swiss_alps_landwasser": [
+        ("MidAlpinePeak", (-115.0, 95.0), (172.0, 260.0), 11.0, 24.0, ("#2F4952", "#385B3C", "#7A7F78", "#DFDFD6", 28.0)),
+        ("FarAlpineRidge", (-240.0, 240.0), (265.0, 370.0), 20.0, 52.0, ("#3B5978", "#506E6D", "#6A7B8C", "#F9F4E8", 29.0)),
+        ("HorizonAlpineCrest", (-360.0, 360.0), (375.0, 495.0), 26.0, 64.0, ("#4D6E8F", "#648292", "#8193A4", "#FBF6EC", 33.0)),
+    ],
+    "japan_fuji_sakura": [
+        ("MidKyotoHill", (-130.0, 180.0), (168.0, 252.0), 6.0, 14.0, ("#324A42", "#476A48", "#6C7276", "#EFEAE4", 31.0)),
+        ("FarFujiVolcano", (-260.0, 340.0), (250.0, 372.0), 10.0, 22.0, ("#364B68", "#4A607A", "#687488", "#FFF9F4", 24.0)),
+        ("HorizonFujiMist", (-360.0, 360.0), (380.0, 495.0), 14.0, 30.0, ("#50698B", "#697E99", "#8794A6", "#FBF4EE", 34.0)),
+    ],
+    "vietnam_haivan_terrace": [
+        ("MidHaiVanSpur", (-150.0, 150.0), (172.0, 260.0), 10.0, 24.0, ("#264A4B", "#3A6B4E", "#656E5E", "#DCE2D6", 999.0)),
+        ("FarTruongSon", (-260.0, 260.0), (265.0, 375.0), 16.0, 36.0, ("#375D60", "#4A7866", "#748678", "#DCE6DC", 999.0)),
+        ("HorizonAnnamMist", (-360.0, 360.0), (380.0, 495.0), 18.0, 40.0, ("#547782", "#698B88", "#8EA49E", "#DCE6E0", 999.0)),
+    ],
+    "scotland_glenfinnan": [
+        ("MidHighlandMoor", (-130.0, 130.0), (172.0, 260.0), 10.0, 22.0, ("#33494A", "#4C5E44", "#746F65", "#DAD7D0", 62.0)),
+        ("FarNevisRange", (-240.0, 240.0), (265.0, 370.0), 17.0, 40.0, ("#435A6E", "#5A6C5E", "#7B7C78", "#E6E4DF", 66.0)),
+        ("HorizonLochCrest", (-360.0, 360.0), (375.0, 495.0), 20.0, 46.0, ("#5A7188", "#71828A", "#90989D", "#EAEAE6", 70.0)),
+    ],
+    "norway_flam_fjord": [
+        ("MidFjordWall", (-130.0, 130.0), (172.0, 260.0), 12.0, 26.0, ("#23374F", "#334A5E", "#5B6A79", "#E9EEF4", 18.0)),
+        ("FarAurlandRidge", (-240.0, 240.0), (265.0, 370.0), 18.0, 42.0, ("#2B4362", "#3E5973", "#64768A", "#EEF2F7", 19.0)),
+        ("HorizonNordicGlacier", (-360.0, 360.0), (375.0, 495.0), 20.0, 44.0, ("#3C5576", "#516E88", "#75889B", "#F2F6FA", 21.0)),
+    ],
+    "usa_grand_canyon": [
+        ("MidSandstoneButte", (-140.0, 140.0), (172.0, 260.0), 12.0, 26.0, ("#5D2F21", "#8B462E", "#BE6941", "#E29B6C", 999.0)),
+        ("FarColoradoRim", (-250.0, 250.0), (265.0, 375.0), 18.0, 38.0, ("#734135", "#A45B3F", "#CD8059", "#E8AE82", 999.0)),
+        ("HorizonCanyonMesa", (-360.0, 360.0), (380.0, 495.0), 22.0, 42.0, ("#8C584D", "#B7755C", "#D69473", "#ECC29C", 999.0)),
+    ],
+    "italy_amalfi_tuscany": [
+        ("MidAmalfiSpur", (-145.0, 145.0), (172.0, 260.0), 9.0, 20.0, ("#32506A", "#4A6E58", "#8A8270", "#D6CBB8", 999.0)),
+        ("FarApennineCrest", (-245.0, 245.0), (265.0, 370.0), 14.0, 32.0, ("#496A85", "#608074", "#989388", "#DED8CB", 999.0)),
+        ("HorizonTyrrhenian", (-360.0, 360.0), (375.0, 495.0), 16.0, 34.0, ("#6483A0", "#7C9796", "#ACA89E", "#E6E2D8", 999.0)),
+    ],
+    "greece_santorini_aegean": [
+        ("MidCalderaRim", (-145.0, 145.0), (172.0, 260.0), 8.0, 18.0, ("#385A79", "#55747B", "#8D8B84", "#DFDDD6", 999.0)),
+        ("FarAegeanIsle", (-250.0, 250.0), (265.0, 370.0), 11.0, 24.0, ("#4E7292", "#6A8698", "#9CA0A4", "#E6E5E0", 999.0)),
+        ("HorizonCyclades", (-360.0, 360.0), (375.0, 495.0), 12.0, 26.0, ("#6A8AA8", "#839DAE", "#B0B4B8", "#ECEBE8", 999.0)),
+    ],
+    "egypt_sahara_oasis": [
+        ("MidDuneWave", (-150.0, 150.0), (172.0, 260.0), 2.0, 9.0, ("#7C593D", "#A87B51", "#CEA16A", "#E9C592", 999.0)),
+        ("FarDesertPlateau", (-250.0, 250.0), (265.0, 375.0), 4.0, 12.0, ("#8D6A4E", "#B68C64", "#D8B07E", "#EED1A4", 999.0)),
+        ("HorizonSaharaMist", (-360.0, 360.0), (380.0, 495.0), 6.0, 14.0, ("#A28068", "#C49E7A", "#E2BE92", "#F2DBB5", 999.0)),
+    ],
+    "china_guilin_karst": [
+        ("MidGuilinKarst", (-140.0, 140.0), (168.0, 255.0), 12.0, 34.0, ("#2B4D48", "#3B695B", "#618678", "#9BBAA9", 999.0)),
+        ("FarKarstPinnacles", (-250.0, 250.0), (260.0, 370.0), 18.0, 48.0, ("#3E6463", "#507D73", "#74988C", "#B0CBBF", 999.0)),
+        ("HorizonLiRiverMist", (-360.0, 360.0), (375.0, 495.0), 22.0, 52.0, ("#567B7D", "#6C928D", "#8EAD9F", "#C8DDD4", 999.0)),
+    ],
+    "siberia_aurora_birch": [
+        ("MidTaigaCrest", (-140.0, 140.0), (172.0, 260.0), 6.0, 16.0, ("#283B5C", "#3A4E6E", "#65748A", "#E4EAF2", 6.0)),
+        ("FarUralSnowRidge", (-250.0, 250.0), (265.0, 370.0), 11.0, 26.0, ("#344C72", "#476084", "#728298", "#EDF1F7", 7.0)),
+        ("HorizonPolarCrest", (-360.0, 360.0), (375.0, 495.0), 14.0, 30.0, ("#456087", "#5A7499", "#8394AB", "#F2F5FA", 8.0)),
+    ],
+    "peru_andes_machupicchu": [
+        ("MidAndesCloudSpur", (-130.0, 130.0), (172.0, 260.0), 14.0, 30.0, ("#2B4845", "#3C6747", "#6F786C", "#F4EFE6", 44.0)),
+        ("FarCordilleraPeak", (-240.0, 240.0), (265.0, 370.0), 22.0, 52.0, ("#385A68", "#4D7466", "#74817B", "#F8F4EC", 46.0)),
+        ("HorizonIncaGlacier", (-360.0, 360.0), (375.0, 495.0), 26.0, 62.0, ("#4D6E85", "#648486", "#889496", "#FBF7F0", 48.0)),
+    ],
+}
+
+
 def build_distant_mountain_layers(spec: dict, col: bpy.types.Collection, terrain_mat: bpy.types.Material):
-    """Three rugged oil-painted Alpine mountain massifs with forested foothill spur & Matterhorn snow peaks."""
+    """Build 3 iconic oil-painted distant massif layers (Matterhorn Alps, Mt. Fuji, Guilin Karsts, Grand Canyon Mesas, etc.)."""
     seed = int(spec["seed"])
-    layers = [
-        (
-            "MidAlpinePeak",
-            (-115.0, 95.0),
-            (172.0, 260.0),
-            11.0,
-            24.0,
-            ("#2F4952", "#385B3C", "#7A7F78", "#DFDFD6", 28.0),
-        ),
-        (
-            "FarAlpineRidge",
-            (-240.0, 240.0),
-            (265.0, 370.0),
-            20.0,
-            52.0,
-            ("#3B5978", "#506E6D", "#6A7B8C", "#F9F4E8", 29.0),
-        ),
-        (
-            "HorizonAlpineCrest",
-            (-360.0, 360.0),
-            (375.0, 495.0),
-            26.0,
-            64.0,
-            ("#4D6E8F", "#648292", "#8193A4", "#FBF6EC", 33.0),
-        ),
-    ]
+    region_id = spec["region"]["id"]
+    layers = DISTANT_MOUNTAIN_PROFILES.get(region_id, DISTANT_MOUNTAIN_PROFILES["swiss_alps_landwasser"])
     mid_z_fn = None
+
     for idx, (name, xr, yr, base_h, amp_h, palette) in enumerate(layers):
         sh_hex, sl_hex, rk_hex, sn_hex, snow_z = palette
         mat = make_cycles_distant_mountain_material(
-            f"{name}_Mat", sh_hex, sl_hex, rk_hex, sn_hex, snow_z=snow_z
+            f"{name}_Mat_{region_id}", sh_hex, sl_hex, rk_hex, sn_hex, snow_z=snow_z
         )
 
         y_mid = 0.5 * (yr[0] + yr[1])
@@ -381,11 +551,62 @@ def build_distant_mountain_layers(spec: dict, col: bpy.types.Collection, terrain
             y_half=y_half,
             base_h=base_h,
             amp_h=amp_h,
+            region_id=region_id,
         ):
             env = max(0.0, 1.0 - ((y - y_mid) / y_half) ** 2)
             r_main = ridged_fbm2(x * 0.017 + idx * 3.7, y * 0.015, seed + 900 + idx * 137, 5)
             r_fine = ridged_fbm2(x * 0.048 - idx * 2.1, y * 0.040, seed + 1400 + idx * 71, 4)
             crag = fbm2(x * 0.036, y * 0.036, seed + 1700 + idx * 43, 3) * 5.8 - 2.6
+
+            if region_id == "japan_fuji_sakura":
+                if idx == 0:
+                    # Low Kyoto foothills dipped along the Fuji sightline so Mt. Fuji is completely framed
+                    center_dip = 1.0 - 0.68 * math.exp(-(((x - 58.0) / 56.0) ** 2))
+                    return -18.0 + env * center_dip * (base_h + r_main * amp_h * 0.65 + crag * 0.6)
+                elif idx == 1:
+                    # Symmetrical concave Volcanic Cone of Mount Fuji centered at (88, 296) with snow-crowned crater
+                    fuji_r = math.hypot((x - 88.0) / 108.0, (y - 296.0) / 54.0)
+                    fuji_slope = math.exp(-(fuji_r ** 1.48) * 1.18)
+                    cone_h = min(68.0, 84.0 * fuji_slope)
+                    flanks = base_h + r_main * amp_h * 0.45 + r_fine * 4.5
+                    return -14.0 + max(env * flanks, cone_h)
+                else:
+                    return -16.0 + env * (base_h + r_main * amp_h * 0.6 + crag * 0.8)
+
+            if region_id == "china_guilin_karst":
+                # Iconic steep vertical sugar-loaf karst peaks rising from the Li River valley
+                karst_sum = 0.0
+                peaks = [(-110, 215, 22, 34), (-48, 205, 19, 44), (16, 222, 24, 48), (78, 212, 20, 40)] if idx == 0 else (
+                    [(-165, 315, 34, 52), (-78, 305, 28, 62), (0, 320, 32, 66), (92, 310, 30, 58), (180, 318, 35, 50)]
+                    if idx == 1 else
+                    [(-210, 425, 44, 62), (-85, 435, 38, 70), (42, 420, 40, 72), (175, 430, 42, 60)]
+                )
+                for px, py, pr, ph in peaks:
+                    d2 = ((x - px) / pr) ** 2 + ((y - py) / (pr * 0.85)) ** 2
+                    karst_sum = max(karst_sum, ph * (math.exp(-d2) ** 1.25))
+                return -20.0 + max(env * (base_h + r_fine * 6.0), env * 0.35 * base_h + karst_sum + crag * 0.7)
+
+            if region_id == "usa_grand_canyon":
+                raw = base_h + r_main * amp_h * 0.72 + r_fine * 8.0 + crag * 0.7
+                if idx >= 1:
+                    lobe_a = math.exp(-(((x + 75.0) / 52.0) ** 2)) * (amp_h * 0.55)
+                    lobe_b = math.exp(-(((x - 62.0) / 48.0) ** 2)) * (amp_h * 0.60)
+                    raw += lobe_a + lobe_b
+                # Stepped flat-topped Colorado plateau sandstone mesas
+                stepped = math.floor(raw / 6.5) * 6.5 + 3.0
+                return -22.0 + env * (raw * 0.40 + stepped * 0.60)
+
+            if region_id == "egypt_sahara_oasis":
+                wave = math.sin(x * 0.025 + idx * 1.4) * 3.5 + r_main * amp_h * 0.65
+                return -10.0 + env * (base_h + wave + crag * 0.4)
+
+            if region_id in ("vietnam_haivan_terrace", "italy_amalfi_tuscany", "greece_santorini_aegean"):
+                sea_dip = 1.0 - 0.55 * math.exp(-(((x - 20.0) / 95.0) ** 2))
+                return -20.0 + env * sea_dip * (base_h + r_main * amp_h * 0.68 + r_fine * 9.0 + crag * 0.8)
+
+            if region_id == "siberia_aurora_birch":
+                return -18.0 + env * (base_h + r_main * amp_h * 0.58 + r_fine * 5.5 + crag * 0.6)
+
             if idx == 0:
                 lobe_l = math.exp(-(((x + 28.0) / 26.0) ** 2)) * (amp_h * 0.54)
                 lobe_r = math.exp(-(((x - 34.0) / 30.0) ** 2)) * (amp_h * 0.48)
@@ -410,8 +631,129 @@ def build_distant_mountain_layers(spec: dict, col: bpy.types.Collection, terrain
     return mid_z_fn
 
 
+def _compute_camera_pose(
+    spec: dict,
+    bridge_half: float,
+    track_y_fn,
+    water_z: float,
+    sample_z,
+    u: float,
+    lock_camera: bool,
+) -> tuple[tuple[float, float, float], tuple[float, float, float], float]:
+    """Return (cam_loc, cam_euler_xyz, focal_lens_mm) for any of the 10 World Tour camera modes."""
+    mode = spec["camera"]["mode"]
+    region_id = spec["region"]["id"]
+    stage_layout = spec["topology"].get("stage_layout", "grand_viaduct")
+    is_ground = stage_layout == "ground_level_meadow_valley"
+    drift = 0.0 if lock_camera else (u - 0.5)
+
+    # Preserve verified Alps showcase framing verbatim on Swiss viaduct telephoto scenes
+    if mode == "telephoto_viaduct_drift" and region_id == "swiss_alps_landwasser" and stage_layout in (
+        "grand_viaduct",
+        "sweeping_curved_viaduct",
+    ):
+        loc = (drift * 4.5, -154.0 + abs(drift) * 2.0, 14.5)
+        rot = (math.radians(86.8), 0.0, math.radians(drift * 1.3))
+        return loc, rot, 55.0
+
+    # Define distinct 3D camera viewpoint + look target + lens per camera mode
+    if mode == "three_quarter_hero_approach":
+        loc = [-44.0 + drift * 7.0, -56.0 + drift * 3.5, 6.2 if is_ground else 9.6]
+        tgt = [4.0, track_y_fn(4.0) + 12.0, 5.2]
+        lens = 40.0
+    elif mode == "low_angle_monumental_up":
+        low_z = max(water_z + 3.2, -1.6 if is_ground else -11.5)
+        loc = [16.0 + drift * 4.5, -34.0, low_z]
+        tgt = [-2.0, track_y_fn(0.0) + 8.0, 9.8]
+        lens = 30.0
+    elif mode == "aerial_birdseye_sweep":
+        loc = [-32.0 + drift * 12.0, -76.0 + drift * 6.0, 35.0 - drift * 2.0]
+        tgt = [6.0, track_y_fn(6.0) + 14.0, 1.5]
+        lens = 34.0
+    elif mode == "rear_three_quarter_departure":
+        loc = [44.0 - drift * 6.5, -54.0, 5.8 if is_ground else 9.0]
+        tgt = [-8.0, track_y_fn(-8.0) + 18.0, 7.6]
+        lens = 40.0
+    elif mode == "foreground_framed_parallax":
+        loc = [22.0 - drift * 8.0, -94.0, 5.2 if is_ground else 11.8]
+        tgt = [-2.0, track_y_fn(-2.0) + 16.0, 6.6]
+        lens = 45.0
+    elif mode == "coastal_water_reflection":
+        sea_cam_z = max(water_z + 3.2, -0.5 if is_ground else -4.8)
+        loc = [28.0 - drift * 6.0, -50.0, sea_cam_z]
+        tgt = [-4.0, track_y_fn(-4.0) + 14.0, 5.5]
+        lens = 38.0
+    elif mode == "tunnel_emergence_dramatic":
+        loc = [32.0 - drift * 5.0, -44.0, 6.5]
+        aim_x = -bridge_half * 0.45
+        tgt = [aim_x, track_y_fn(aim_x) + 10.0, 5.8]
+        lens = 45.0
+    elif mode == "village_harbor_street_view":
+        loc = [-36.0 + drift * 5.0, -40.0, 5.4 if is_ground else 4.8]
+        tgt = [6.0, track_y_fn(6.0) + 14.0, 5.2]
+        lens = 36.0
+    elif mode == "panoramic_wide_horizon":
+        loc = [drift * 6.0, -84.0, 8.2 if is_ground else 12.5]
+        tgt = [0.0, track_y_fn(0.0) + 30.0, 7.5]
+        lens = 28.0
+    else:
+        # Serene side-on telephoto for other viaduct regions
+        loc = [drift * 5.0, -142.0 + abs(drift) * 2.0, 9.0 if is_ground else 14.0]
+        tgt = [0.0, track_y_fn(0.0) + 8.0, 5.4]
+        lens = 52.0
+
+    # Ensure camera never clips beneath ground or hillside
+    min_ground_z = sample_z(loc[0], loc[1]) + 3.8
+    loc[2] = max(loc[2], min_ground_z)
+
+    direction_vec = Vector((tgt[0] - loc[0], tgt[1] - loc[1], tgt[2] - loc[2]))
+    euler = direction_vec.to_track_quat("-Z", "Y").to_euler()
+    return (loc[0], loc[1], loc[2]), (euler.x, euler.y, euler.z), lens
+
+
+def _build_ribbon_mesh(
+    name: str,
+    target_col: bpy.types.Collection,
+    x_min: float,
+    x_max: float,
+    track_y_fn,
+    profile_pts: list[tuple[float, float]],
+    material: bpy.types.Material,
+    steps: int = 72,
+    skip_fn=None,
+):
+    """Extrude a clean 2D cross-section profile [(lateral_dy, z), ...] along track_y(x) and close loops."""
+    bm = bmesh.new()
+    n_prof = len(profile_pts)
+    prev_ring = None
+    for ci in range(steps + 1):
+        cx = x_min + (ci / steps) * (x_max - x_min)
+        if skip_fn and skip_fn(cx):
+            prev_ring = None
+            continue
+        cy = track_y_fn(cx)
+        dy_dx = (track_y_fn(cx + 0.5) - track_y_fn(cx - 0.5)) / 1.0
+        yaw = math.atan2(dy_dx, 1.0)
+        nx = -math.sin(yaw)
+        ny = math.cos(yaw)
+        cur_ring = [bm.verts.new((cx + nx * ly, cy + ny * ly, lz)) for ly, lz in profile_pts]
+        if prev_ring is not None:
+            for k in range(n_prof):
+                nk = (k + 1) % n_prof
+                bm.faces.new((prev_ring[k], prev_ring[nk], cur_ring[nk], cur_ring[k]))
+        prev_ring = cur_ring
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(f"{name}_Mesh")
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    target_col.objects.link(obj)
+    obj.data.materials.append(material)
+    return obj
+
+
 def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
-    """Build complete Blender 4.2 LTS Cycles scene from catalog specification."""
+    """Build complete Blender 4.2 LTS Cycles World-Tour scene from catalog specification."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.render.resolution_x = 1920
@@ -419,47 +761,41 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
     scene.render.resolution_percentage = 100
     scene.render.fps = 24
 
-    mood_preset = setup_cycles_render_and_sky(scene, spec["mood"]["id"], samples=samples)
+    region_id = spec["region"]["id"]
+    stage_layout = spec["topology"].get("stage_layout", "grand_viaduct")
+    has_aurora = bool(spec["region"].get("has_aurora", False))
+    mood_preset = setup_cycles_render_and_sky(
+        scene,
+        spec["mood"]["id"],
+        samples=samples,
+        region_id=region_id,
+        has_aurora=has_aurora,
+    )
 
-    # Hidden prototype library collection (excluded from render)
     proto_col = make_collection("Prototypes_Hidden")
     env_col = make_collection("Alpine_Environment_Static")
     bridge_col = make_collection("Viaduct_Infrastructure")
     dyn_col = make_collection("Train_And_Steam_Dynamic")
 
-    # Exclude prototype collection from view layer so originals never appear at (0,0,0)
     vl_proto = scene.view_layers[0].layer_collection.children[proto_col.name]
     vl_proto.exclude = True
 
     win_em = mood_preset["window_emission"]
     is_autumn = spec["region"]["larch_ratio"] >= 0.45 or spec["mood"]["id"] == "autumn_valley"
 
-    # Load Blender .GLB prototypes
-    protos = {
-        "viaduct_arch_span": import_glb_prototype("viaduct_arch_span", proto_col, "viaduct"),
-        "bridge_truss_steel": import_glb_prototype("bridge_truss_steel", proto_col),
-        "bridge_covered_timber": import_glb_prototype("bridge_covered_timber", proto_col),
-        "tunnel_portal_stone": import_glb_prototype("tunnel_portal_stone", proto_col, "viaduct"),
-        "track_segment_6m": import_glb_prototype("track_segment_6m", proto_col),
-        "signal_semaphore": import_glb_prototype("signal_semaphore", proto_col),
-        "catenary_pole_wood": import_glb_prototype("catenary_pole_wood", proto_col),
-        "tree_spruce_tall": import_glb_prototype("tree_spruce_tall", proto_col, "flora_spruce"),
-        "tree_spruce_full": import_glb_prototype("tree_spruce_full", proto_col, "flora_spruce"),
-        "tree_spruce_young": import_glb_prototype("tree_spruce_young", proto_col, "flora_spruce"),
-        "tree_spruce_snowy": import_glb_prototype("tree_spruce_snowy", proto_col),
-        "tree_pine_scots": import_glb_prototype("tree_pine_scots", proto_col, "flora_spruce"),
-        "tree_larch_green": import_glb_prototype("tree_larch_green", proto_col, "flora_spruce"),
-        "tree_larch_golden": import_glb_prototype("tree_larch_golden", proto_col, "flora_larch_gold"),
-        "bush_juniper_cluster": import_glb_prototype("bush_juniper_cluster", proto_col, "flora_spruce"),
-        "meadow_wildflowers": import_glb_prototype("meadow_wildflowers", proto_col),
-        "rock_cliff_outcrop": import_glb_prototype("rock_cliff_outcrop", proto_col, "rock"),
-        "rock_talus_scree": import_glb_prototype("rock_talus_scree", proto_col, "rock"),
-        "rock_river_boulders": import_glb_prototype("rock_river_boulders", proto_col, "rock"),
-        "chalet_swiss_balcony": import_glb_prototype("chalet_swiss_balcony", proto_col, "village", win_em),
-        "chalet_alpine_cottage": import_glb_prototype("chalet_alpine_cottage", proto_col, "village", win_em),
-        "station_alpine_halt": import_glb_prototype("station_alpine_halt", proto_col, "village", win_em),
-        "church_alpine_spire": import_glb_prototype("church_alpine_spire", proto_col, "village", win_em),
-    }
+    # Lazy prototype cache so each scene loads only the assets needed for its biome/layout
+    protos: dict[str, list[bpy.types.Object]] = {}
+
+    def get_proto(slug: str, harm_kind: str | None = None) -> list[bpy.types.Object]:
+        if slug not in protos:
+            protos[slug] = import_glb_prototype(
+                slug,
+                proto_col,
+                harmonize_kind=harm_kind,
+                window_emission=win_em,
+                region_id=region_id,
+            )
+        return protos[slug]
 
     # Track curve function Y(x)
     topo = spec["topology"]
@@ -479,12 +815,19 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
         return math.atan2(dy, 1.0)
 
     canyon_depth = float(spec["region"]["canyon_depth"])
-    water_z = -canyon_depth + 0.35
+    if stage_layout == "ground_level_meadow_valley":
+        water_z = -3.8
+    elif stage_layout == "coastal_cliff_causeway":
+        water_z = -6.8
+    elif stage_layout == "village_station_crossing":
+        water_z = -6.4
+    else:
+        water_z = -canyon_depth + 0.35
     snowline_z = float(spec["region"]["snowline"])
 
-    # 1. Build High-Resolution Smooth-Shaded Terrain (280x240) + 3 Distant Mountain Layers
-    sample_z = build_height_sampler(spec, bridge_half, track_y)
-    terrain_mat = make_cycles_terrain_material(water_z=water_z, snowline_z=snowline_z)
+    # 1. Build High-Resolution Smooth-Shaded Biome Terrain (280x240) + 3 Distant Mountain Layers
+    sample_z = build_height_sampler(spec, bridge_half, track_y, water_z=water_z)
+    terrain_mat = make_cycles_terrain_material(water_z=water_z, snowline_z=snowline_z, region_id=region_id)
     build_smooth_terrain_mesh(
         "AlpineGorgeTerrain",
         env_col,
@@ -497,172 +840,462 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
     )
     mid_z_fn = build_distant_mountain_layers(spec, env_col, terrain_mat)
 
-    # 2. Build Physical Cycles Mountain Stream (extending cleanly past bottom camera edge)
-    water_mat = make_cycles_water_material(flow_offset=0.0)
+    # 2. Build Physical Cycles River / Fjord / Bay / Oasis Water Surface
+    water_mat = make_cycles_water_material(flow_offset=0.0, region_id=region_id)
+    is_wide_water = stage_layout in ("coastal_cliff_causeway", "village_station_crossing", "ground_level_meadow_valley")
+    wx_range = (-148.0, 148.0) if is_wide_water else (-48.0, 48.0)
     build_smooth_terrain_mesh(
         "AlpineRiverSurface",
         env_col,
-        x_range=(-42.0, 42.0),
-        y_range=(-116.0, 212.0),
-        nx=64,
+        x_range=wx_range,
+        y_range=(-135.0, 212.0),
+        nx=72 if is_wide_water else 64,
         ny=160,
         z_fn=lambda x, y: water_z + 0.04 * math.sin(x * 1.4 + y * 0.7),
         material=water_mat,
     )
 
-    # 3. Place Carved Stone Viaduct Spans at z=-0.95m (cornice flush at z=0.00m) + Cap Slab + Raised Ballast Track at z=+0.45m
+    # 3. Build 7 Distinct Stage Layouts + Track + Tunnels (all rail-support structures in bridge_col!)
+    cap_mat = make_cycles_stone_viaduct_material(
+        f"CyclesViaductLimestone_{region_id}", "#888276", region_id=region_id
+    )
     total_spans = span_count + 2
     full_half = total_spans * span_len * 0.5
     special_span_x: list[float] = []
-    for i in range(total_spans):
-        sx = -full_half + (i + 0.5) * span_len
-        sy = track_y(sx)
-        yaw = track_yaw(sx)
-        slug = "viaduct_arch_span"
-        span_z = -0.95
-        if topo["bridge_type"] == "steel_truss_combo" and i == total_spans // 2:
-            slug = "bridge_truss_steel"
-            span_z = 0.45
-            special_span_x.append(sx)
-        elif topo["bridge_type"] == "covered_timber_combo" and i == total_spans // 2:
-            slug = "bridge_covered_timber"
-            span_z = 0.45
-            special_span_x.append(sx)
-        sc_x = (span_len / 16.0) if slug == "bridge_truss_steel" else 1.0
-        instantiate_prototype(
-            protos[slug],
+    has_left_tun = bool(topo.get("left_tunnel")) and stage_layout != "ground_level_meadow_valley"
+    has_right_tun = bool(topo.get("right_tunnel")) and stage_layout != "ground_level_meadow_valley"
+    rib_x_min = -(bridge_half + 3.5) if has_left_tun else -(full_half + 46.0)
+    rib_x_max = (bridge_half + 3.5) if has_right_tun else (full_half + 46.0)
+
+    if stage_layout == "ground_level_meadow_valley":
+        # Sculpted natural terrain berm directly under ground-level track (gentle slope Normal.Z > 0.75 -> seamless grass)
+        _build_ribbon_mesh(
+            "GroundEmbankmentBerm",
             bridge_col,
-            location=(sx, sy, span_z),
-            yaw_rad=yaw,
-            scale=(sc_x, 1.0, 1.0),
-            prefix=f"ViaductSpan_{i:02d}",
+            -(full_half + 52.0),
+            full_half + 52.0,
+            track_y,
+            [(-9.6, -3.6), (9.6, -3.6), (2.3, -0.02), (-2.3, -0.02)],
+            terrain_mat,
+            steps=84,
+        )
+    elif stage_layout == "coastal_cliff_causeway":
+        # Massive coastal cliff seawall bastion with arched center tide cove spans
+        mid_arch_idx = {total_spans // 2 - 1, total_spans // 2} if total_spans >= 4 else set()
+        for i in mid_arch_idx:
+            sx = -full_half + (i + 0.5) * span_len
+            instantiate_prototype(
+                get_proto("viaduct_arch_span", "viaduct"),
+                bridge_col,
+                location=(sx, track_y(sx), -0.95),
+                yaw_rad=track_yaw(sx),
+                prefix=f"CoveSpan_{i:02d}",
+            )
+            special_span_x.append(sx)
+
+        _build_ribbon_mesh(
+            "CoastalSeawallBastion",
+            bridge_col,
+            rib_x_min,
+            rib_x_max,
+            track_y,
+            [(-4.6, -15.5), (3.6, -15.5), (2.4, 0.00), (-2.4, 0.00)],
+            cap_mat,
+            steps=84,
+            skip_fn=lambda cx: any(abs(cx - sx) < span_len * 0.46 for sx in special_span_x),
+        )
+        _build_ribbon_mesh(
+            "ViaductDeckCap",
+            bridge_col,
+            rib_x_min,
+            rib_x_max,
+            track_y,
+            [(-2.25, -0.10), (2.25, -0.10), (2.25, 0.00), (-2.25, 0.00)],
+            cap_mat,
+            steps=84,
+        )
+    elif stage_layout == "village_station_crossing":
+        # Masonry harbor & village promenade terrace with broad station apron (+y side)
+        _build_ribbon_mesh(
+            "VillageStationTerrace",
+            bridge_col,
+            rib_x_min,
+            rib_x_max,
+            track_y,
+            [(-4.2, -13.5), (9.8, -13.5), (9.8, 0.04), (-2.3, 0.00)],
+            cap_mat,
+            steps=76,
+        )
+    else:
+        # Elevated Stone Viaduct / Curved Viaduct / Canyon Steel Truss / Timber Covered / Mountain Tunnel Ledge
+        for i in range(total_spans):
+            sx = -full_half + (i + 0.5) * span_len
+            sy = track_y(sx)
+            yaw = track_yaw(sx)
+            slug = "viaduct_arch_span"
+            span_z = -0.95
+            if topo["bridge_type"] == "steel_truss_combo" and i == total_spans // 2:
+                slug = "bridge_truss_steel"
+                span_z = 0.45
+                special_span_x.append(sx)
+            elif topo["bridge_type"] == "covered_timber_combo" and i == total_spans // 2:
+                slug = "bridge_covered_timber"
+                span_z = 0.45
+                special_span_x.append(sx)
+            sc_x = (span_len / 16.0) if slug == "bridge_truss_steel" else 1.0
+            harm = "viaduct" if slug == "viaduct_arch_span" else "village"
+            instantiate_prototype(
+                get_proto(slug, harm),
+                bridge_col,
+                location=(sx, sy, span_z),
+                yaw_rad=yaw,
+                scale=(sc_x, 1.0, 1.0),
+                prefix=f"ViaductSpan_{i:02d}",
+            )
+
+        _build_ribbon_mesh(
+            "ViaductDeckCap",
+            bridge_col,
+            -full_half,
+            full_half,
+            track_y,
+            [(-2.18, -0.10), (2.18, -0.10), (2.18, 0.00), (-2.18, 0.00)],
+            cap_mat,
+            steps=72,
+            skip_fn=lambda cx: any(abs(cx - sx) < span_len * 0.47 for sx in special_span_x),
         )
 
-    # Solid weathered stone deck-cap slab (z = -0.10..0.00m) across stone viaduct spans
-    cap_mat = bpy.data.materials.get("CyclesViaductLimestone") or make_cycles_stone_viaduct_material("CyclesViaductLimestone")
-    cap_bm = bmesh.new()
-    cap_steps = 72
-    prev_verts = None
-    for ci in range(cap_steps + 1):
-        cx = -full_half + (ci / cap_steps) * (2.0 * full_half)
-        cy = track_y(cx)
-        yaw = track_yaw(cx)
-        ny_off = 2.18 * math.cos(yaw)
-        nx_off = -2.18 * math.sin(yaw)
-        v_bl = cap_bm.verts.new((cx - nx_off, cy - ny_off, -0.10))
-        v_br = cap_bm.verts.new((cx + nx_off, cy + ny_off, -0.10))
-        v_tr = cap_bm.verts.new((cx + nx_off, cy + ny_off, 0.00))
-        v_tl = cap_bm.verts.new((cx - nx_off, cy - ny_off, 0.00))
-        cur = (v_bl, v_br, v_tr, v_tl)
-        if prev_verts is not None:
-            for k in range(4):
-                nk = (k + 1) % 4
-                cap_bm.faces.new((prev_verts[k], prev_verts[nk], cur[nk], cur[k]))
-        prev_verts = cur
-    bmesh.ops.recalc_face_normals(cap_bm, faces=cap_bm.faces)
-    cap_mesh = bpy.data.meshes.new("ViaductDeckCap_Mesh")
-    cap_bm.to_mesh(cap_mesh)
-    cap_bm.free()
-    cap_obj = bpy.data.objects.new("ViaductDeckCap", cap_mesh)
-    bridge_col.objects.link(cap_obj)
-    cap_obj.data.materials.append(cap_mat)
-
-    # Continuous ballast + oak sleepers + steel I-rails across entire viaduct & approaches at z = +0.45m!
+    # Continuous ballast + oak sleepers + steel I-rails across entire track at z = +0.45m (terminating inside tunnel mouths)
+    track_proto = get_proto("track_segment_6m")
     track_steps = int((2.0 * (full_half + 54.0)) / 6.0)
     for ti in range(track_steps + 1):
         tx = -(full_half + 51.0) + ti * 6.0
-        if any(abs(tx - sx) < (span_len * 0.5 - 0.5) for sx in special_span_x):
+        if has_left_tun and tx < -(bridge_half + 5.0):
+            continue
+        if has_right_tun and tx > (bridge_half + 5.0):
+            continue
+        if any(abs(tx - sx) < (span_len * 0.48) for sx in special_span_x):
             continue
         instantiate_prototype(
-            protos["track_segment_6m"],
+            track_proto,
             bridge_col,
             location=(tx, track_y(tx), 0.45),
             yaw_rad=track_yaw(tx),
             prefix=f"Track_{ti:03d}",
         )
 
-    # 4. Hardware-Instanced Alpine Forest, 155+ Protruding Cliff Rocks, River Boulders & Distant Swiss Chalets
-    rng = random.Random(int(spec["seed"]) + 2026)
+    # Place carved stone tunnel portals on tunnel approaches & railway semaphores along ground/station tracks
+    if has_left_tun:
+        tx_l = -bridge_half - 1.5
+        instantiate_prototype(
+            get_proto("tunnel_portal_stone", "viaduct"),
+            env_col,
+            location=(tx_l, track_y(tx_l), 0.0),
+            yaw_rad=track_yaw(tx_l) + math.pi,
+            prefix="TunnelPortal_Left",
+        )
+    if has_right_tun:
+        tx_r = bridge_half + 1.5
+        instantiate_prototype(
+            get_proto("tunnel_portal_stone", "viaduct"),
+            env_col,
+            location=(tx_r, track_y(tx_r), 0.0),
+            yaw_rad=track_yaw(tx_r),
+            prefix="TunnelPortal_Right",
+        )
+    if stage_layout in ("ground_level_meadow_valley", "village_station_crossing"):
+        sem_proto = get_proto("signal_semaphore", "village")
+        cat_proto = get_proto("catenary_pole_wood", "village")
+        for s_idx, sx in enumerate([-38.0, 38.0]):
+            instantiate_prototype(
+                sem_proto,
+                env_col,
+                location=(sx, track_y(sx) + 2.6, 0.0),
+                yaw_rad=track_yaw(sx),
+                prefix=f"Semaphore_{s_idx}",
+            )
+        for p_idx, px in enumerate(range(-60, 65, 24)):
+            instantiate_prototype(
+                cat_proto,
+                env_col,
+                location=(float(px), track_y(float(px)) + 2.5, 0.0),
+                yaw_rad=track_yaw(float(px)),
+                prefix=f"CatPole_{p_idx}",
+            )
 
+    # Compute initial camera position so trees/props never occlude the camera-to-train sightline!
+    c0_loc, _, _ = _compute_camera_pose(spec, bridge_half, track_y, water_z, sample_z, u=0.45, lock_camera=True)
+    sight_targets = [(tx, track_y(tx), 2.2) for tx in (-32.0, -20.0, -8.0, 0.0, 8.0, 20.0, 32.0) if abs(tx) <= bridge_half + 4.0]
+
+    def _in_camera_train_corridor(px: float, py: float, pz: float, prop_h: float = 8.0) -> bool:
+        if py > max(track_y(px), 2.0) + 4.0:
+            return False
+        cx, cy, cz = c0_loc
+        for tx, ty, tz in sight_targets:
+            dx = tx - cx
+            dy = ty - cy
+            l2 = dx * dx + dy * dy
+            if l2 < 1.0:
+                continue
+            s = ((px - cx) * dx + (py - cy) * dy) / l2
+            if 0.04 < s < 0.98:
+                proj_x = cx + dx * s
+                proj_y = cy + dy * s
+                perp = math.hypot(px - proj_x, py - proj_y)
+                ray_z = cz + (tz - cz) * s
+                tol = 6.2 + 1.8 * s
+                if perp < tol and (pz + prop_h) > (ray_z - 1.5):
+                    return True
+        return False
+
+    # 4. Place Bespoke World Landmarks, Regional Flora, Cliff Rocks & Village Architecture
+    rng = random.Random(int(spec["seed"]) + 2026)
+    landmark_pts: list[tuple[float, float, float]] = []
+
+    def place_landmark(slug: str, harm: str, x: float, y: float, scale: float = 1.0, yaw: float = 0.0, z_ovr: float | None = None, prefix: str = "LM"):
+        z = z_ovr if z_ovr is not None else (sample_z(x, y) - 0.18)
+        instantiate_prototype(
+            get_proto(slug, harm),
+            env_col,
+            location=(x, y, z),
+            yaw_rad=yaw,
+            scale=(scale, scale, scale),
+            prefix=prefix,
+        )
+        landmark_pts.append((x, y, 7.5 * scale))
+
+    def _near_landmark(x: float, y: float) -> bool:
+        return any(math.hypot(x - lx, y - ly) < lr for lx, ly, lr in landmark_pts)
+
+    # Region-specific iconic landmark choreography
+    if region_id == "japan_fuji_sakura":
+        # Separate Torii gate (left-center Kyoto pond under Fuji) and 5-tier Pagoda (right blossom hill)
+        torii_x = -10.0
+        torii_y = track_y(torii_x) + 15.5
+        place_landmark("landmark_torii_gate", "world_landmark", torii_x, torii_y, scale=1.65, yaw=-0.42, z_ovr=water_z - 0.10, prefix="ToriiGate_Hero")
+        place_landmark("landmark_japanese_pagoda", "world_landmark", 33.0, track_y(33.0) + 27.0, scale=1.60, yaw=-0.38, prefix="Pagoda_Hero")
+        place_landmark("landmark_japanese_pagoda", "world_landmark", -44.0, 56.0, scale=1.30, yaw=0.25, prefix="Pagoda_Far")
+        for idx, (sx, sy, ss) in enumerate([
+            (-26, track_y(-26) + 12, 1.05), (4, track_y(4) + 15, 1.08), (18, track_y(18) + 16, 1.05),
+            (25, track_y(25) + 20, 1.15), (41, track_y(41) + 24, 1.18), (22, -16, 0.95), (34, -14, 1.05),
+        ]):
+            if not _in_camera_train_corridor(sx, sy, sample_z(sx, sy), 6.5 * ss):
+                instantiate_prototype(get_proto("tree_sakura_blossom", "flora_sakura"), env_col, location=(sx, sy, sample_z(sx, sy) - 0.35), yaw_rad=idx * 1.1, scale=(ss, ss, ss), prefix=f"HeroSakura_{idx}")
+
+    elif region_id == "vietnam_haivan_terrace":
+        place_landmark("landmark_vietnam_stilt_house", "world_landmark", -24.0, track_y(-24.0) + 15.0, scale=1.45, yaw=-0.25, prefix="VNStilt_01")
+        place_landmark("landmark_vietnam_stilt_house", "world_landmark", 24.0, track_y(24.0) + 18.0, scale=1.50, yaw=0.30, prefix="VNStilt_02")
+        place_landmark("landmark_waterfall_cascade", "world_landmark", 42.0, track_y(42.0) + 26.0, scale=1.05, yaw=-0.18, z_ovr=water_z + 0.5, prefix="VNWaterfall")
+
+    elif region_id == "scotland_glenfinnan":
+        place_landmark("landmark_scottish_castle", "world_landmark", -36.0, 48.0, scale=1.55, yaw=-0.38, prefix="ScottishCastle_Hero")
+        place_landmark("landmark_waterfall_cascade", "world_landmark", 38.0, 56.0, scale=1.0, yaw=0.22, z_ovr=water_z + 0.5, prefix="HighlandFalls")
+
+    elif region_id == "norway_flam_fjord":
+        for ri, (rx_r, ry_r, ryaw) in enumerate([(-20.0, 14.0, -0.2), (-9.0, 16.0, 0.15), (26.0, 18.0, -0.3)]):
+            place_landmark("landmark_norway_rorbu", "world_landmark", rx_r, ry_r, scale=1.35, yaw=ryaw, z_ovr=water_z - 0.15, prefix=f"NorwayRorbu_{ri:02d}")
+        place_landmark("landmark_waterfall_cascade", "world_landmark", 20.0, 46.0, scale=1.15, yaw=0.12, z_ovr=water_z + 0.5, prefix="KjosfossenFalls")
+
+    elif region_id == "usa_grand_canyon":
+        place_landmark("landmark_butte_mesa", "rock", -46.0, 68.0, scale=1.65, yaw=0.18, z_ovr=sample_z(-46.0, 68.0) - 2.5, prefix="ButteMesa_L")
+        place_landmark("landmark_butte_mesa", "rock", 44.0, 78.0, scale=1.85, yaw=-0.35, z_ovr=sample_z(44.0, 78.0) - 2.5, prefix="ButteMesa_R")
+        place_landmark("landmark_butte_mesa", "rock", -6.0, 102.0, scale=2.10, yaw=0.05, z_ovr=sample_z(-6.0, 102.0) - 2.5, prefix="ButteMesa_Back")
+
+    elif region_id == "italy_amalfi_tuscany":
+        for vi, (vx_i, vy_i, vsc, vyaw) in enumerate([(-26, 26, 1.35, -0.2), (-10, 32, 1.30, 0.1), (20, 28, 1.40, 0.25), (36, 36, 1.35, -0.3)]):
+            place_landmark("landmark_amalfi_villa", "world_landmark", vx_i, track_y(vx_i) + vy_i, scale=vsc, yaw=vyaw, prefix=f"AmalfiVilla_{vi:02d}")
+
+    elif region_id == "greece_santorini_aegean":
+        for si, (sx_g, sy_g, ssc, syaw) in enumerate([(-22, 16, 1.35, -0.2), (16, 14, 1.40, 0.15), (34, 24, 1.30, -0.3)]):
+            place_landmark("landmark_santorini_dome", "world_landmark", sx_g, track_y(sx_g) + sy_g, scale=ssc, yaw=syaw, prefix=f"SantoriniDome_{si:02d}")
+        place_landmark("landmark_greek_windmill", "world_landmark", -36.0, track_y(-36.0) + 18.0, scale=1.55, yaw=-0.25, prefix="GreekWindmill_L")
+        place_landmark("landmark_greek_windmill", "world_landmark", 28.0, track_y(28.0) + 18.0, scale=1.45, yaw=0.22, prefix="GreekWindmill_R")
+
+    elif region_id == "egypt_sahara_oasis":
+        # Three Monumental Great Pyramids of Giza lined diagonally across golden Sahara horizon
+        place_landmark("landmark_pyramid_giza", "world_landmark", 24.0, 92.0, scale=1.55, yaw=0.38, z_ovr=-2.2, prefix="Pyramid_Khufu")
+        place_landmark("landmark_pyramid_giza", "world_landmark", -28.0, 108.0, scale=1.28, yaw=0.40, z_ovr=-2.2, prefix="Pyramid_Khafre")
+        place_landmark("landmark_pyramid_giza", "world_landmark", -64.0, 120.0, scale=0.92, yaw=0.42, z_ovr=-2.2, prefix="Pyramid_Menkaure")
+        place_landmark("landmark_desert_kasbah", "world_landmark", -34.0, 26.0, scale=1.35, yaw=-0.28, prefix="DesertKasbah")
+
+    elif region_id == "china_guilin_karst":
+        place_landmark("landmark_chinese_pavilion", "world_landmark", -24.0, track_y(-24.0) + 20.0, scale=1.55, yaw=-0.20, prefix="GuilinPavilion_L")
+        place_landmark("landmark_chinese_pavilion", "world_landmark", 32.0, track_y(32.0) + 34.0, scale=1.40, yaw=0.25, prefix="GuilinPavilion_R")
+        place_landmark("landmark_waterfall_cascade", "world_landmark", 46.0, 74.0, scale=1.05, yaw=-0.25, z_ovr=water_z + 0.5, prefix="KarstCascade")
+
+    elif region_id == "siberia_aurora_birch":
+        for si, (sx_s, sy_s, syaw) in enumerate([(-26.0, 24.0, -0.3), (28.0, 28.0, 0.25)]):
+            place_landmark("landmark_norway_rorbu", "world_landmark", sx_s, sy_s, scale=1.20, yaw=syaw, prefix=f"TaigaCabin_{si:02d}")
+
+    elif region_id == "peru_andes_machupicchu":
+        place_landmark("landmark_inca_terrace_ruin", "world_landmark", -28.0, 42.0, scale=1.50, yaw=-0.25, prefix="IncaCitadel_L")
+        place_landmark("landmark_inca_terrace_ruin", "world_landmark", 28.0, 36.0, scale=1.35, yaw=0.30, prefix="IncaCitadel_R")
+        place_landmark("landmark_waterfall_cascade", "world_landmark", 42.0, 62.0, scale=1.10, yaw=0.22, z_ovr=water_z + 0.5, prefix="AndesWaterfall")
+
+    # Station building on village_station_crossing plaza
+    if topo.get("has_station") or stage_layout == "village_station_crossing":
+        st_x = 4.0
+        st_y = track_y(st_x) + 5.6
+        place_landmark("station_alpine_halt", "village", st_x, st_y, scale=0.88, yaw=track_yaw(st_x), z_ovr=0.04, prefix="RegionStation_Main")
+
+    # Terrain normal helper
     def _normal_z(x: float, y: float) -> float:
         e = 1.1
         dz_dx = (sample_z(x + e, y) - sample_z(x - e, y)) / (2.0 * e)
         dz_dy = (sample_z(x, y + e) - sample_z(x, y - e)) / (2.0 * e)
         return 1.0 / math.sqrt(dz_dx * dz_dx + dz_dy * dz_dy + 1.0)
 
-    # Scatter 1,450 lush Alpine spruce & larch conifers across valley hills & natural foreground meadows
+    # Scatter authentic region-specific flora & trees
+    flora_target = {
+        "egypt_sahara_oasis": 165,
+        "usa_grand_canyon": 260,
+        "greece_santorini_aegean": 320,
+        "italy_amalfi_tuscany": 640,
+        "siberia_aurora_birch": 980,
+    }.get(region_id, 1320)
+
     placed_trees = 0
     for _ in range(5600):
-        if placed_trees >= 1450:
+        if placed_trees >= flora_target:
             break
-        x = rng.uniform(-132.0, 132.0)
-        y = rng.uniform(-48.0, 178.0)
+        if region_id == "egypt_sahara_oasis":
+            # Cluster palms around foreground desert oasis pool & kasbah
+            ang = rng.uniform(0.0, math.tau)
+            rad = rng.uniform(12.0, 38.0)
+            x = 14.0 + math.cos(ang) * rad * 1.15
+            y = -22.0 + math.sin(ang) * rad * 0.72
+            if rng.random() < 0.25:
+                x = rng.uniform(-55.0, 55.0)
+                y = rng.uniform(14.0, 52.0)
+        else:
+            x = rng.uniform(-132.0, 132.0)
+            y = rng.uniform(-48.0, 178.0)
+
         z = sample_z(x, y)
-        if z < water_z + 1.4 or z > snowline_z + 5.0:
+        if z < water_z + 1.1 or z > snowline_z + 5.0:
             continue
-        nz = _normal_z(x, y)
-        min_nz = 0.76 if (4.0 < x < 64.0 and 6.0 < y < 105.0 and z < 16.0) else 0.56
-        if nz < min_nz:
+        if _near_landmark(x, y):
             continue
         if abs(y - track_y(x)) < 6.8:
             continue
-        if y < 2.0 and z > -9.2:
+        if stage_layout not in ("ground_level_meadow_valley", "coastal_cliff_causeway", "village_station_crossing") and y < 2.0 and z > -9.2:
             continue
 
-        is_snow = (z > snowline_z - 3.5) or (snowline_z <= 18.0 and rng.random() < 0.85)
-        r = rng.random()
-        if is_snow:
-            t_slug = "tree_spruce_snowy"
-        elif is_autumn and r < 0.38:
-            t_slug = "tree_larch_golden"
-        elif r < 0.16:
-            t_slug = "tree_larch_green"
-        elif r < 0.50:
-            t_slug = "tree_spruce_tall"
-        elif r < 0.80:
-            t_slug = "tree_spruce_full"
-        else:
-            t_slug = "tree_spruce_young"
+        nz = _normal_z(x, y)
+        min_nz = 0.76 if (4.0 < x < 64.0 and 6.0 < y < 105.0 and z < 16.0) else 0.54
+        if nz < min_nz:
+            continue
+        if _in_camera_train_corridor(x, y, z, prop_h=9.0):
+            continue
 
-        s = rng.uniform(0.38, 0.58) if y < 4.5 else rng.uniform(0.40, 0.82)
+        r = rng.random()
+        if region_id == "japan_fuji_sakura":
+            if r < 0.45:
+                t_slug, h_kind, s = "tree_sakura_blossom", "flora_sakura", rng.uniform(0.68, 1.12)
+            elif r < 0.62:
+                t_slug, h_kind, s = "tree_bamboo_grove", "world_flora", rng.uniform(0.62, 1.05)
+            elif r < 0.84:
+                t_slug, h_kind, s = "tree_pine_scots", "flora_spruce", rng.uniform(0.45, 0.78)
+            else:
+                t_slug, h_kind, s = "tree_larch_golden", "flora_larch_gold", rng.uniform(0.42, 0.72)
+        elif region_id == "vietnam_haivan_terrace":
+            if r < 0.44:
+                t_slug, h_kind, s = "tree_bamboo_grove", "world_flora", rng.uniform(0.70, 1.18)
+            elif r < 0.76:
+                t_slug, h_kind, s = "tree_tropical_palm", "world_flora", rng.uniform(0.82, 1.25)
+            else:
+                t_slug, h_kind, s = "tree_pine_scots", "flora_spruce", rng.uniform(0.48, 0.80)
+        elif region_id == "usa_grand_canyon":
+            if r < 0.72:
+                t_slug, h_kind, s = "tree_saguaro_cactus", "world_flora", rng.uniform(0.75, 1.32)
+            else:
+                t_slug, h_kind, s = "bush_juniper_cluster", "flora_spruce", rng.uniform(0.65, 1.15)
+        elif region_id == "egypt_sahara_oasis":
+            t_slug, h_kind, s = "tree_tropical_palm", "world_flora", rng.uniform(0.85, 1.35)
+        elif region_id in ("italy_amalfi_tuscany", "greece_santorini_aegean"):
+            if r < 0.68:
+                t_slug, h_kind, s = "tree_mediterranean_cypress", "world_flora", rng.uniform(0.82, 1.38)
+            elif r < 0.82:
+                t_slug, h_kind, s = "tree_tropical_palm", "world_flora", rng.uniform(0.72, 1.08)
+            else:
+                t_slug, h_kind, s = "bush_juniper_cluster", "flora_spruce", rng.uniform(0.62, 1.05)
+        elif region_id == "china_guilin_karst":
+            if r < 0.48:
+                t_slug, h_kind, s = "tree_bamboo_grove", "world_flora", rng.uniform(0.72, 1.20)
+            elif r < 0.88:
+                t_slug, h_kind, s = "tree_pine_scots", "flora_spruce", rng.uniform(0.44, 0.78)
+            else:
+                t_slug, h_kind, s = "bush_juniper_cluster", "flora_spruce", rng.uniform(0.65, 1.10)
+        elif region_id == "siberia_aurora_birch":
+            if r < 0.52:
+                t_slug, h_kind, s = "tree_birch_silver", "world_flora", rng.uniform(0.80, 1.28)
+            else:
+                t_slug, h_kind, s = "tree_spruce_snowy", None, rng.uniform(0.44, 0.78)
+        elif region_id == "norway_flam_fjord":
+            if r < 0.25:
+                t_slug, h_kind, s = "tree_birch_silver", "world_flora", rng.uniform(0.78, 1.18)
+            elif r < 0.50:
+                t_slug, h_kind, s = "tree_spruce_snowy", None, rng.uniform(0.42, 0.75)
+            else:
+                t_slug, h_kind, s = ("tree_spruce_tall" if r < 0.75 else "tree_pine_scots"), "flora_spruce", rng.uniform(0.42, 0.78)
+        else:
+            # Swiss Alps / Scotland Highlands / Peru Andes classic conifer & larch distribution
+            is_snow = (z > snowline_z - 3.5) or (snowline_z <= 18.0 and rng.random() < 0.85)
+            if is_snow:
+                t_slug, h_kind = "tree_spruce_snowy", None
+            elif is_autumn and r < 0.38:
+                t_slug, h_kind = "tree_larch_golden", "flora_larch_gold"
+            elif r < 0.16:
+                t_slug, h_kind = "tree_larch_green", "flora_spruce"
+            elif r < 0.50:
+                t_slug, h_kind = "tree_spruce_tall", "flora_spruce"
+            elif r < 0.80:
+                t_slug, h_kind = "tree_spruce_full", "flora_spruce"
+            else:
+                t_slug, h_kind = "tree_spruce_young", "flora_spruce"
+            s = rng.uniform(0.38, 0.58) if y < 4.5 else rng.uniform(0.40, 0.82)
+
         instantiate_prototype(
-            protos[t_slug],
+            get_proto(t_slug, h_kind),
             env_col,
-            location=(x, y, z - 0.15),
+            location=(x, y, z - 0.38),
             yaw_rad=rng.uniform(0.0, math.tau),
             scale=(s, s, s * rng.uniform(0.88, 1.12)),
             prefix=f"Tree_{placed_trees:04d}",
         )
         placed_trees += 1
 
-    # Scatter 55 organic juniper/meadow shrubs across left meadow & lower banks for painterly ground breakup
-    bushes_placed = 0
-    for _ in range(420):
-        if bushes_placed >= 55:
-            break
-        bx = rng.uniform(-98.0, -8.0) if bushes_placed < 38 else rng.uniform(-55.0, 55.0)
-        by = rng.uniform(-44.0, 46.0)
-        bz = sample_z(bx, by)
-        if bz < water_z + 0.8 or bz > 14.0 or _normal_z(bx, by) < 0.72:
-            continue
-        if abs(by - track_y(bx)) < 5.5 or (by < 2.5 and bz > -9.0):
-            continue
-        bs = rng.uniform(0.55, 1.15)
-        instantiate_prototype(
-            protos["bush_juniper_cluster"],
-            env_col,
-            location=(bx, by, bz - 0.10),
-            yaw_rad=rng.uniform(0.0, math.tau),
-            scale=(bs, bs, bs * rng.uniform(0.75, 1.05)),
-            prefix=f"Bush_{bushes_placed:02d}",
-        )
-        bushes_placed += 1
+    # Scatter low meadow shrubs/tufts
+    if region_id not in ("egypt_sahara_oasis",):
+        bushes_placed = 0
+        for _ in range(360):
+            if bushes_placed >= 48:
+                break
+            bx = rng.uniform(-98.0, -8.0) if bushes_placed < 30 else rng.uniform(-55.0, 55.0)
+            by = rng.uniform(-44.0, 46.0)
+            bz = sample_z(bx, by)
+            if bz < water_z + 0.8 or bz > 14.0 or _normal_z(bx, by) < 0.72 or _near_landmark(bx, by):
+                continue
+            if abs(by - track_y(bx)) < 5.8 or _in_camera_train_corridor(bx, by, bz, prop_h=2.2):
+                continue
+            bs = rng.uniform(0.55, 1.10)
+            instantiate_prototype(
+                get_proto("bush_juniper_cluster", "flora_spruce"),
+                env_col,
+                location=(bx, by, bz - 0.10),
+                yaw_rad=rng.uniform(0.0, math.tau),
+                scale=(bs, bs, bs * rng.uniform(0.75, 1.05)),
+                prefix=f"Bush_{bushes_placed:02d}",
+            )
+            bushes_placed += 1
 
-    # Clothe central MidAlpinePeak spur in 260 dark painted Alpine spruces so no bald mountain dome shows
-    if mid_z_fn is not None:
+    # Mid-distance mountain trees (for alpine/highland/fuji/vietnam peaks)
+    if mid_z_fn is not None and region_id in (
+        "swiss_alps_landwasser", "scotland_glenfinnan", "japan_fuji_sakura", "vietnam_haivan_terrace", "peru_andes_machupicchu"
+    ):
         mid_trees = 0
-        for _ in range(1100):
-            if mid_trees >= 260:
+        for _ in range(950):
+            if mid_trees >= 220:
                 break
             mx = rng.uniform(-78.0, 72.0)
             my = rng.uniform(174.0, 232.0)
@@ -681,7 +1314,7 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
             ms = rng.uniform(0.65, 1.15)
             m_slug = "tree_spruce_tall" if (mid_trees % 2 == 0) else "tree_spruce_full"
             instantiate_prototype(
-                protos[m_slug],
+                get_proto(m_slug, "flora_spruce"),
                 env_col,
                 location=(mx, my, max(mz, terrain_z) - 0.25),
                 yaw_rad=rng.uniform(0.0, math.tau),
@@ -690,12 +1323,12 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
             )
             mid_trees += 1
 
-    # Embed 155+ angular Dolomite cliff rock outcrops across exposed right limestone wall & rocky ledges
+    # Cliff outcrops & shoreline boulders harmonized to regional rock palette
     rocks_placed = 0
-    for _ in range(950):
-        if rocks_placed >= 155:
+    for _ in range(850):
+        if rocks_placed >= 140:
             break
-        if rocks_placed < 105:
+        if rocks_placed < 95:
             x = rng.uniform(6.0, 95.0)
             y = rng.uniform(14.0, 120.0)
         else:
@@ -703,11 +1336,13 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
             y = rng.uniform(14.0, 150.0)
         z = sample_z(x, y)
         nz = _normal_z(x, y)
-        if 0.35 <= nz < 0.78 and z > water_z + 3.0 and abs(y - track_y(x)) > 12.0:
+        if 0.35 <= nz < 0.78 and z > water_z + 2.5 and abs(y - track_y(x)) > 11.0 and not _near_landmark(x, y):
+            if _in_camera_train_corridor(x, y, z, prop_h=4.0):
+                continue
             r_slug = "rock_cliff_outcrop" if rng.random() < 0.55 else "rock_talus_scree"
             s = rng.uniform(0.55, 1.25)
             instantiate_prototype(
-                protos[r_slug],
+                get_proto(r_slug, "rock"),
                 env_col,
                 location=(x, y, z - 0.45),
                 yaw_rad=rng.uniform(0.0, math.tau),
@@ -716,47 +1351,51 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
             )
             rocks_placed += 1
 
-    for r_idx, ry in enumerate(range(-46, 165, 6)):
-        rx = river_center_x(float(ry), int(spec["seed"])) + rng.uniform(-5.2, 5.2)
-        s = rng.uniform(0.55, 1.05)
-        instantiate_prototype(
-            protos["rock_river_boulders"],
-            env_col,
-            location=(rx, float(ry), water_z - 0.22),
-            yaw_rad=rng.uniform(0.0, math.tau),
-            scale=(s, s, s * 0.85),
-            prefix=f"RiverRock_{r_idx:02d}",
-        )
+    boulder_proto = get_proto("rock_river_boulders", "rock")
+    if stage_layout not in ("coastal_cliff_causeway", "village_station_crossing", "ground_level_meadow_valley"):
+        for r_idx, ry in enumerate(range(-46, 165, 6)):
+            rx = river_center_x(float(ry), int(spec["seed"])) + rng.uniform(-5.2, 5.2)
+            s = rng.uniform(0.55, 1.05)
+            instantiate_prototype(
+                boulder_proto,
+                env_col,
+                location=(rx, float(ry), water_z - 0.22),
+                yaw_rad=rng.uniform(0.0, math.tau),
+                scale=(s, s, s * 0.85),
+                prefix=f"RiverRock_{r_idx:02d}",
+            )
 
-    # Tasteful distant hillside Swiss wooden chalets (nestled on gentle mid-distance alpine benches)
-    chalets_placed = 0
-    target_chalets = max(1, int(round(spec["region"]["village_density"] * 4)))
-    chalet_pts: list[tuple[float, float]] = []
-    for _ in range(320):
-        if chalets_placed >= target_chalets:
-            break
-        x = rng.uniform(-92.0, 92.0)
-        y = rng.uniform(42.0, 128.0)
-        if abs(x) < 26.0:
-            continue
-        z = sample_z(x, y)
-        if z < 8.0 or z > snowline_z - 4.0 or _normal_z(x, y) < 0.84:
-            continue
-        if any(math.hypot(px - x, py - y) < 22.0 for px, py in chalet_pts):
-            continue
-        c_slug = "chalet_swiss_balcony" if chalets_placed % 2 == 0 else "chalet_alpine_cottage"
-        instantiate_prototype(
-            protos[c_slug],
-            env_col,
-            location=(x, y, z - 0.15),
-            yaw_rad=rng.uniform(-0.45, 0.45) - math.pi * 0.5,
-            scale=(0.82, 0.82, 0.82),
-            prefix=f"Chalet_{chalets_placed:02d}",
-        )
-        chalet_pts.append((x, y))
-        chalets_placed += 1
+    # Classic Alpine chalets (only on European Alpine/Highland mountain regions)
+    if region_id in ("swiss_alps_landwasser", "scotland_glenfinnan"):
+        chalets_placed = 0
+        target_chalets = max(1, int(round(spec["region"]["village_density"] * 4)))
+        chalet_pts: list[tuple[float, float]] = []
+        for _ in range(320):
+            if chalets_placed >= target_chalets:
+                break
+            x = rng.uniform(-92.0, 92.0)
+            y = rng.uniform(42.0, 128.0)
+            if abs(x) < 26.0 or _near_landmark(x, y):
+                continue
+            z = sample_z(x, y)
+            if z < 8.0 or z > snowline_z - 4.0 or _normal_z(x, y) < 0.84:
+                continue
+            if any(math.hypot(px - x, py - y) < 22.0 for px, py in chalet_pts):
+                continue
+            c_slug = "chalet_swiss_balcony" if chalets_placed % 2 == 0 else "chalet_alpine_cottage"
+            instantiate_prototype(
+                get_proto(c_slug, "village"),
+                env_col,
+                location=(x, y, z - 0.15),
+                yaw_rad=rng.uniform(-0.45, 0.45) - math.pi * 0.5,
+                scale=(0.82, 0.82, 0.82),
+                prefix=f"Chalet_{chalets_placed:02d}",
+            )
+            chalet_pts.append((x, y))
+            chalets_placed += 1
 
-    # 5. Assemble Articulated Heritage Steam Consist (Locomotive + Coal Tender + Coaches)
+    # 5. Assemble Articulated Heritage Steam Consist with Regional Livery (8 Iconic Rail Liveries!)
+    train_livery = spec["consist"].get("livery", "swiss_crimson")
     train_scale = 0.86
     roster = [
         ("loco_steam_rhb", 9.7 * train_scale, 0.62 * train_scale),
@@ -769,7 +1408,16 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
     for v_idx, (v_slug, v_len, w_rad) in enumerate(roster):
         if v_idx > 0:
             offset_acc += 0.5 * roster[v_idx - 1][1] + 0.5 * v_len + 0.32
-        v_objs = import_glb_prototype(v_slug, dyn_col, "train", win_em, join_static=False)
+        v_objs = import_glb_prototype(
+            v_slug,
+            dyn_col,
+            "train",
+            win_em,
+            join_static=False,
+            region_id=region_id,
+            train_livery=train_livery,
+            vehicle_index=v_idx,
+        )
         v_root = bpy.data.objects.new(f"Vehicle_{v_idx:02d}_{v_slug}", None)
         v_root.scale = (train_scale, train_scale, train_scale)
         dyn_col.objects.link(v_root)
@@ -814,7 +1462,7 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
         dyn_col.objects.link(p_obj)
         steam_puffs.append(p_obj)
 
-    # 6. Configure Cinematic Telephoto Camera (55mm on 36mm sensor -> lower-third viaduct + open sky strip)
+    # 6. Configure Cinematic Camera (Focal length and 3D position driven per camera mode)
     cam_data = bpy.data.cameras.new("AlpineCyclesCamera")
     cam_data.lens = 55.0
     cam_data.sensor_width = 36.0
@@ -831,6 +1479,8 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
         "bridge_col": bridge_col,
         "dyn_col": dyn_col,
         "bridge_half": bridge_half,
+        "water_z": water_z,
+        "sample_z": sample_z,
         "track_y": track_y,
         "track_yaw": track_yaw,
         "vehicles": vehicle_entries,
@@ -852,7 +1502,7 @@ def set_world_state_at_time(ctx: dict, t_sec: float, duration_sec: float, lock_c
     # Serene cruise speed for clips < 20s (~2.8 px/frame at 30fps); full bridge cross for >= 20s
     if duration_sec < 20.0:
         mid_head_x = direction * (ctx["consist_len"] * 0.42)
-        half_travel = 3.75 * duration_sec  # 7.5 m/s serene cruise
+        half_travel = 3.75 * duration_sec
         start_x = mid_head_x - direction * half_travel
         end_x = mid_head_x + direction * half_travel
     else:
@@ -882,7 +1532,6 @@ def set_world_state_at_time(ctx: dict, t_sec: float, duration_sec: float, lock_c
                 base_loc.z + math.sin(theta) * 0.12,
             )
 
-    # Continuous overlapping billowing steam plume fading smoothly to zero before hiding
     puff_dt = 0.052
     n_puffs = len(ctx["steam_puffs"])
     cycle = n_puffs * puff_dt
@@ -917,18 +1566,18 @@ def set_world_state_at_time(ctx: dict, t_sec: float, duration_sec: float, lock_c
         mapping.inputs["Location"].default_value = (0.0, -t_sec * 0.55, 0.0)
 
     cam = ctx["camera"]
-    mode = spec["camera"]["mode"]
-    drift = 0.0 if lock_camera else (u - 0.5)
-    if mode == "three_quarter_canyon_reveal" and not lock_camera:
-        cam.location = (-22.0 + drift * 7.0, -146.0 + drift * 7.0, 14.5)
-        cam.rotation_euler = (math.radians(86.4), 0.0, math.radians(-8.5 + drift * 2.2))
-    elif mode == "aerial_valley_glide" and not lock_camera:
-        cam.location = (18.0 - drift * 9.0, -152.0, 23.0 - drift * 2.0)
-        cam.rotation_euler = (math.radians(83.2), 0.0, math.radians(6.5 - drift * 3.0))
-    else:
-        # Lower-third 7-arch viaduct framing with open sky horizon strip at top
-        cam.location = (drift * 4.5, -154.0 + abs(drift) * 2.0, 14.5)
-        cam.rotation_euler = (math.radians(86.8), 0.0, math.radians(drift * 1.3))
+    c_loc, c_rot, c_lens = _compute_camera_pose(
+        spec,
+        bridge_half,
+        track_y,
+        ctx["water_z"],
+        ctx["sample_z"],
+        u=u,
+        lock_camera=lock_camera,
+    )
+    cam.location = c_loc
+    cam.rotation_euler = c_rot
+    cam.data.lens = c_lens
 
 
 def build_canvas_tooth_map(w: int, h: int):
@@ -1170,12 +1819,13 @@ def render_hybrid_cycles_video(
             for v in ctx["vehicles"]:
                 vx = v["root"].location.x
                 vy = v["root"].location.y
-                for dx in (-5.8, 5.8):
-                    for dy in (-1.9, 1.9):
-                        for dz in (-1.2, 4.8):
+                for dx in (-6.2, 6.2):
+                    for dy in (-4.0, 4.0):
+                        for dz in (-1.2, 5.2):
                             pt = world_to_camera_view(scene, cam, Vector((vx + dx, vy + dy, dz)))
-                            us.append(pt.x)
-                            vs.append(pt.y)
+                            if pt.z > 0.1:
+                                us.append(pt.x)
+                                vs.append(pt.y)
             for puff in ctx["steam_puffs"]:
                 if not puff.hide_render:
                     loc = puff.location
@@ -1185,8 +1835,9 @@ def render_hybrid_cycles_video(
                             pt = world_to_camera_view(
                                 scene, cam, Vector((loc.x + sx * sc.x, loc.y, loc.z + sz * sc.z))
                             )
-                            us.append(pt.x)
-                            vs.append(pt.y)
+                            if pt.z > 0.1:
+                                us.append(pt.x)
+                                vs.append(pt.y)
 
             u0 = max(0.0, min(us) - 0.022) if us else 0.0
             u1 = min(1.0, max(us) + 0.022) if us else 0.0

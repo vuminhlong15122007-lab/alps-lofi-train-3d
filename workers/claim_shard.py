@@ -54,13 +54,15 @@ def claim_next_shard(preferred_shard: int | None = None, total_shards: int = 24)
     for attempt_round in range(2):
         claimed = list_remote_branches("claims/shard-")
         completed = list_remote_branches("results/shard-")
+        approved = list_remote_branches("approved/shard-")
 
         for shard_id in candidates:
             if shard_id is None:
                 continue
             claim_ref = f"claims/shard-{shard_id:02d}"
             result_ref = f"results/shard-{shard_id:02d}"
-            if claim_ref in claimed or result_ref in completed:
+            approved_ref = f"approved/shard-{shard_id:02d}"
+            if claim_ref in claimed or result_ref in completed or approved_ref in approved:
                 continue
 
             push = _run(
@@ -72,6 +74,9 @@ def claim_next_shard(preferred_shard: int | None = None, total_shards: int = 24)
                 shard_data = json.loads(shard_file.read_text(encoding="utf-8"))
                 shard_data["claimed_at_utc"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
                 shard_data["worker_host"] = socket.gethostname()
+                issue_path = REPO_ROOT / "qa_issues" / f"shard_{shard_id:02d}.md"
+                if issue_path.exists():
+                    shard_data["qa_rejection_notes"] = issue_path.read_text(encoding="utf-8")
                 local_claim_file.write_text(json.dumps(shard_data, indent=2), encoding="utf-8")
                 print(f"[claim_shard] SUCCESSFULLY CLAIMED Shard #{shard_id:02d} ({claim_ref}) on host {shard_data['worker_host']}")
                 return shard_data

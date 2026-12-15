@@ -1,6 +1,8 @@
 {
   "shard_id": 17,
   "shard_key": "shard_17",
+  "region_id": "egypt_sahara_oasis",
+  "region_title": "Egypt: Sahara Dunes, Oasis & Pyramids",
   "claim_branch": "claims/shard-17",
   "result_branch": "results/shard-17",
   "expansion_model": {

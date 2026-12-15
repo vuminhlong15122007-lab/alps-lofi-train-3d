@@ -190,22 +190,38 @@ def main():
         _render_video_chunk(shard, 180, 360)
 
     if args.phase in ("all", "push"):
+        from workers.qa_audit import check_local_shard
+        import shutil
+
         out_shard_dir = REPO_ROOT / "outputs" / shard_key
         sheet = _build_contact_sheet(shard)
+        qa_rep = check_local_shard(shard)
+        print("[worker] Pre-Push QA Audit Report:", json.dumps(qa_rep, indent=2), flush=True)
+        if not qa_rep["passed"]:
+            raise SystemExit(f"[worker] QA GATE FAILED for {shard_key}: fix defective scenes/video before pushing!")
+
+        # Remove transient video tmp/qa_frames folders before git staging
+        for sub in out_shard_dir.glob("**/_cycles_tmp_*"):
+            shutil.rmtree(sub, ignore_errors=True)
+        shutil.rmtree(out_shard_dir / "qa_frames", ignore_errors=True)
+
         hero_scene = shard["scene_range"]["hero_video_scenes"][0]
         mp4_rel = f"outputs/{shard_key}/videos/{hero_scene}.mp4"
         jpgs = sorted((out_shard_dir / "keyframes").glob("*.jpg"))
         manifest = {
             "shard_id": shard_id,
             "shard_key": shard_key,
+            "region_id": shard.get("region_id"),
+            "region_title": shard.get("region_title"),
             "status": "completed",
             "completed_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "worker_host": shard.get("worker_host"),
-            "renderer": "Official Blender 4.2 LTS Cycles + Nishita Sky + AgX + OpenImageDenoise",
+            "renderer": "Official Blender 4.2 LTS Cycles Oil-Painting (Anisotropic Kuwahara + Canvas Impasto + AgX + OIDN)",
             "expansion_model": exp,
             "scenes_raytraced": len(jpgs),
             "contact_sheet": str(sheet.relative_to(REPO_ROOT)),
             "hero_video_mp4": mp4_rel,
+            "qa_report": qa_rep,
         }
         (out_shard_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
 
@@ -214,9 +230,9 @@ def main():
             result_branch = shard["result_branch"]
             _run_live(["git", "checkout", "-B", result_branch])
             _run_live(["git", "add", exp["expected_glb"], str(out_shard_dir.relative_to(REPO_ROOT))])
-            msg = f"feat({shard_key}): raytrace 50 Cycles scenes & build {exp['slug']} GLB"
+            msg = f"feat({shard_key}): raytrace 50 Oil-Painting World Tour scenes & 30fps MP4 ({shard.get('region_id', '')})"
             subprocess.run(["git", "commit", "-m", msg], cwd=str(REPO_ROOT), check=False)
-            _run_live(["git", "push", "-u", "origin", result_branch])
+            _run_live(["git", "push", "-f", "-u", "origin", result_branch])
             print(f"[worker] COMPLETED & PUSHED {shard_key} -> origin/{result_branch}", flush=True)
 
 

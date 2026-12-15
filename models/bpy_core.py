@@ -296,7 +296,7 @@ def make_prism_roof(
         bmesh.ops.rotate(bm_part, cent=Vector((0, 0, 0)), matrix=rot, verts=bm_part.verts)
         bmesh.ops.translate(
             bm_part,
-            vec=Vector((-side * hw * 0.5, 0.0, height * 0.5)),
+            vec=Vector((side * hw * 0.5, 0.0, height * 0.5)),
             verts=bm_part.verts,
         )
         # Merge into main bmesh
@@ -306,6 +306,19 @@ def make_prism_roof(
         for f in bm_part.faces:
             bm.faces.new([vert_map[v.index] for v in f.verts])
         bm_part.free()
+
+    # Solid gable end-fill prism inside eaves so no hollow gap shows under ridge
+    gw = max(0.2, width * 0.48)
+    gl = max(0.2, length * 0.48)
+    gh = max(0.15, height - thickness * 0.35)
+    g_front = [bm.verts.new((-gw, -gl, 0.0)), bm.verts.new((gw, -gl, 0.0)), bm.verts.new((0.0, -gl, gh))]
+    g_back = [bm.verts.new((-gw, gl, 0.0)), bm.verts.new((gw, gl, 0.0)), bm.verts.new((0.0, gl, gh))]
+    bm.faces.new((g_front[0], g_front[1], g_front[2]))
+    bm.faces.new((g_back[2], g_back[1], g_back[0]))
+    for k in range(3):
+        nk = (k + 1) % 3
+        bm.faces.new((g_front[k], g_back[k], g_back[nk], g_front[nk]))
+
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(mesh)
     bm.free()

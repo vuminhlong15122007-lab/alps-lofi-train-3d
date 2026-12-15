@@ -1,6 +1,8 @@
 {
   "shard_id": 11,
   "shard_key": "shard_11",
+  "region_id": "usa_grand_canyon",
+  "region_title": "USA: Grand Canyon Red-Rock Gorge",
   "claim_branch": "claims/shard-11",
   "result_branch": "results/shard-11",
   "expansion_model": {

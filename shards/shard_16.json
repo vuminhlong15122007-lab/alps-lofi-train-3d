@@ -1,6 +1,8 @@
 {
   "shard_id": 16,
   "shard_key": "shard_16",
+  "region_id": "greece_santorini_aegean",
+  "region_title": "Greece: Santorini Blue Domes & Aegean Sea",
   "claim_branch": "claims/shard-16",
   "result_branch": "results/shard-16",
   "expansion_model": {

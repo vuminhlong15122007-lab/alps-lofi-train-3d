@@ -45,10 +45,14 @@ def main():
     for shard_num, slug, title in SHARD_MODEL_PACKS:
         shard_scenes = [s for s in scenes if s["shard_id"] == shard_num]
         hero_scene_ids = [shard_scenes[0]["scene_id"], shard_scenes[len(shard_scenes) // 2]["scene_id"]]
+        region_id = shard_scenes[0]["region"]["id"]
+        region_title = shard_scenes[0]["region"]["title"]
         shard_name = f"shard_{shard_num:02d}"
         data = {
             "shard_id": shard_num,
             "shard_key": shard_name,
+            "region_id": region_id,
+            "region_title": region_title,
             "claim_branch": f"claims/shard-{shard_num:02d}",
             "result_branch": f"results/shard-{shard_num:02d}",
             "expansion_model": {
@@ -71,6 +75,8 @@ def main():
             {
                 "shard_id": shard_num,
                 "shard_key": shard_name,
+                "region_id": region_id,
+                "region_title": region_title,
                 "expansion_glb": data["expansion_model"]["expected_glb"],
                 "expansion_title": title,
                 "start_scene": data["scene_range"]["start_scene"],
@@ -80,7 +86,7 @@ def main():
         )
 
     (shards_dir / "shards_index.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-    print(f"[generate_shards] Created 24 distributed VM shard definitions in {shards_dir}")
+    print(f"[generate_shards] Created 24 World Tour distributed VM shard definitions in {shards_dir}")
 
 
 if __name__ == "__main__":
