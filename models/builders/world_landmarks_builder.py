@@ -525,8 +525,17 @@ def build_landmark_amalfi_villa():
     peach = mat_hex("AmalfiPeach", "#DF9B76", 0.82)
     lemon = mat_hex("AmalfiLemon", "#E5C272", 0.82)
     cream = mat_hex("AmalfiCream", "#EFE4CE", 0.82)
+    plinth_stone = mat_hex("AmalfiStonePlinth", "#9A8F7C", 0.90)
     tile = mat_hex("TerraRoof", "#A94832", 0.78)
     win = mat_hex("VillaWin", "#FFD47A", 0.42, emission_hex="#FFD47A", emission_strength=1.2)
+
+    plinths = [
+        ("MainPlinth", (0.0, 0.0, -2.58), (5.55, 4.55, 5.65)),
+        ("UpperPlinth", (-1.5, 0.8, -2.58), (3.95, 3.75, 5.65)),
+        ("TerrPlinth", (2.4, -0.8, -2.58), (3.55, 3.35, 5.65)),
+    ]
+    for pname, ploc, psz in plinths:
+        make_box(pname, psz, ploc, (0, 0, 0), plinth_stone, root, 0.04)
 
     blocks = [
         ("MainVilla", (0.0, 0.0, 2.4), (5.4, 4.4, 4.8), peach),

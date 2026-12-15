@@ -302,11 +302,13 @@ def build_height_sampler(spec: dict, bridge_half: float, track_y_fn, water_z: fl
         # Topology B: Coastal Cliff Causeway (Vietnam Hai Van / Italy Amalfi / China Guilin / Bay)
         # ------------------------------------------------------------------
         if stage_layout == "coastal_cliff_causeway":
-            # Drop steeply below water_z immediately in front of seawall (dy_track < -1.8) so sea laps against masonry & arches
-            sea_transition = min(1.0, max(0.0, (dy_track + 3.2) / 5.2))
+            # Carve deeper coastal bay recess under the central arched cove spans so turquoise sea flows beneath arches
+            cove_recess = 10.0 * math.exp(-((x / (14.0 * 0.98)) ** 4))
+            dy_sea = dy_track - cove_recess
+            sea_transition = min(1.0, max(0.0, (dy_sea + 3.2) / 5.2))
             sea_s = sea_transition * sea_transition * (3.0 - 2.0 * sea_transition)
-            sea_z = eff_water_z - 2.6 - max(0.0, -dy_track - 4.0) * 0.10
-            cliff_t = min(1.0, max(0.0, (dy_track - 1.5) / 46.0))
+            sea_z = eff_water_z - 2.6 - max(0.0, -dy_sea - 4.0) * 0.10
+            cliff_t = min(1.0, max(0.0, (dy_sea - 1.5) / 46.0))
             cliff_s = cliff_t * cliff_t * (3.0 - 2.0 * cliff_t)
             land_h = 2.0 + cliff_s * (26.0 + hills * 14.0 + ridge * min(22.0, ridge_h * 0.30)) + crag * 0.9
             if region_id == "vietnam_haivan_terrace":
@@ -410,10 +412,13 @@ def build_height_sampler(spec: dict, bridge_half: float, track_y_fn, water_z: fl
             corr = math.exp(-((dy_track / 6.0) ** 2)) * sx
             is_tun = (x < 0 and spec["topology"]["left_tunnel"]) or (x > 0 and spec["topology"]["right_tunnel"])
             if is_tun:
-                into = min(1.0, max(0.0, (abs(x) - (bridge_half + 1.5)) / 34.0))
-                cliff_z = 9.0 + hills * 15.0 + into * 18.0
-                z = z * (1.0 - into * 0.85) + max(z, cliff_z) * (into * 0.85)
-                mouth = math.exp(-(((abs(x) - (bridge_half + 1.0)) / 3.8) ** 2)) * corr
+                into = min(1.0, max(0.0, (abs(x) - (bridge_half + 1.8)) / 7.5))
+                into_s = into * into * (3.0 - 2.0 * into)
+                lat_cover = math.exp(-((dy_track / 20.0) ** 2))
+                cliff_z = 9.5 + hills * 14.0 + into_s * 16.0
+                w_cliff = into_s * max(0.65, lat_cover) * 0.94
+                z = z * (1.0 - w_cliff) + max(z, cliff_z) * w_cliff
+                mouth = math.exp(-(((abs(x) - (bridge_half + 0.6)) / 2.2) ** 2)) * corr
                 z = z * (1.0 - mouth * 0.96) + (-0.02) * (mouth * 0.96)
             else:
                 z = z * (1.0 - corr * 0.94) + (-0.02) * (corr * 0.94)
@@ -868,14 +873,14 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
     rib_x_max = (bridge_half + 3.5) if has_right_tun else (full_half + 46.0)
 
     if stage_layout == "ground_level_meadow_valley":
-        # Sculpted natural terrain berm directly under ground-level track (gentle slope Normal.Z > 0.75 -> seamless grass)
+        # Sculpted natural terrain berm directly under ground-level track (skirt z=-6.2 seals below stream floor!)
         _build_ribbon_mesh(
             "GroundEmbankmentBerm",
             bridge_col,
             -(full_half + 52.0),
             full_half + 52.0,
             track_y,
-            [(-9.6, -3.6), (9.6, -3.6), (2.3, -0.02), (-2.3, -0.02)],
+            [(-13.5, -6.2), (13.5, -6.2), (2.3, -0.02), (-2.3, -0.02)],
             terrain_mat,
             steps=84,
         )
@@ -1102,8 +1107,17 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
         place_landmark("landmark_butte_mesa", "rock", -6.0, 102.0, scale=2.10, yaw=0.05, z_ovr=sample_z(-6.0, 102.0) - 2.5, prefix="ButteMesa_Back")
 
     elif region_id == "italy_amalfi_tuscany":
-        for vi, (vx_i, vy_i, vsc, vyaw) in enumerate([(-26, 26, 1.35, -0.2), (-10, 32, 1.30, 0.1), (20, 28, 1.40, 0.25), (36, 36, 1.35, -0.3)]):
-            place_landmark("landmark_amalfi_villa", "world_landmark", vx_i, track_y(vx_i) + vy_i, scale=vsc, yaw=vyaw, prefix=f"AmalfiVilla_{vi:02d}")
+        if stage_layout in ("coastal_cliff_causeway", "village_station_crossing", "ground_level_meadow_valley"):
+            v_candidates = [(-26, 26, 1.35, -0.2), (-10, 32, 1.30, 0.1), (20, 28, 1.40, 0.25), (36, 36, 1.35, -0.3)]
+            min_z = water_z + 2.5
+        else:
+            # On deep canyon layouts, place villas cleanly atop outer elevated canyon shoulders (never underwater/under arches!)
+            v_candidates = [(-58, 42, 1.35, -0.25), (-40, 56, 1.30, -0.15), (44, 48, 1.40, 0.25), (60, 62, 1.35, 0.30)]
+            min_z = max(water_z + 8.0, 2.0)
+        for vi, (vx_i, vy_i, vsc, vyaw) in enumerate(v_candidates):
+            vy_abs = (track_y(vx_i) + vy_i) if stage_layout in ("coastal_cliff_causeway", "village_station_crossing", "ground_level_meadow_valley") else float(vy_i)
+            if sample_z(vx_i, vy_abs) >= min_z:
+                place_landmark("landmark_amalfi_villa", "world_landmark", vx_i, vy_abs, scale=vsc, yaw=vyaw, prefix=f"AmalfiVilla_{vi:02d}")
 
     elif region_id == "greece_santorini_aegean":
         for si, (sx_g, sy_g, ssc, syaw) in enumerate([(-22, 16, 1.35, -0.2), (16, 14, 1.40, 0.15), (34, 24, 1.30, -0.3)]):
