@@ -1694,13 +1694,150 @@ def make_cycles_steam_material() -> bpy.types.Material:
     return mat
 
 
+def _add_object_random_hsv(
+    nt: bpy.types.NodeTree,
+    color_socket: bpy.types.NodeSocket,
+    hue_spread: float = 0.020,
+    sat_range: tuple[float, float] = (0.88, 1.12),
+    val_range: tuple[float, float] = (0.86, 1.14),
+    seed_offset: float = 0.0,
+) -> bpy.types.NodeSocket:
+    """Apply subtle per-instance Hue/Saturation/Value shift driven by Object Info -> Random."""
+    obj_info = nt.nodes.new("ShaderNodeObjectInfo")
+    rand_socket = obj_info.outputs["Random"]
+    if seed_offset != 0.0:
+        add_seed = nt.nodes.new("ShaderNodeMath")
+        add_seed.operation = "ADD"
+        add_seed.inputs[1].default_value = seed_offset
+        nt.links.new(rand_socket, add_seed.inputs[0])
+        rand_socket = add_seed.outputs["Value"]
+
+    wn = nt.nodes.new("ShaderNodeTexWhiteNoise")
+    wn.noise_dimensions = "1D"
+    nt.links.new(rand_socket, wn.inputs["W"])
+
+    sep = nt.nodes.new("ShaderNodeSeparateColor")
+    sep.mode = "RGB"
+    nt.links.new(wn.outputs["Color"], sep.inputs["Color"])
+
+    hue_map = nt.nodes.new("ShaderNodeMapRange")
+    hue_map.inputs["From Min"].default_value = 0.0
+    hue_map.inputs["From Max"].default_value = 1.0
+    hue_map.inputs["To Min"].default_value = 0.5 - hue_spread
+    hue_map.inputs["To Max"].default_value = 0.5 + hue_spread
+    hue_map.clamp = True
+    nt.links.new(sep.outputs["Red"], hue_map.inputs["Value"])
+
+    sat_map = nt.nodes.new("ShaderNodeMapRange")
+    sat_map.inputs["From Min"].default_value = 0.0
+    sat_map.inputs["From Max"].default_value = 1.0
+    sat_map.inputs["To Min"].default_value = sat_range[0]
+    sat_map.inputs["To Max"].default_value = sat_range[1]
+    sat_map.clamp = True
+    nt.links.new(sep.outputs["Green"], sat_map.inputs["Value"])
+
+    val_map = nt.nodes.new("ShaderNodeMapRange")
+    val_map.inputs["From Min"].default_value = 0.0
+    val_map.inputs["From Max"].default_value = 1.0
+    val_map.inputs["To Min"].default_value = val_range[0]
+    val_map.inputs["To Max"].default_value = val_range[1]
+    val_map.clamp = True
+    nt.links.new(sep.outputs["Blue"], val_map.inputs["Value"])
+
+    hsv = nt.nodes.new("ShaderNodeHueSaturation")
+    hsv.inputs["Fac"].default_value = 1.0
+    nt.links.new(hue_map.outputs["Result"], hsv.inputs["Hue"])
+    nt.links.new(sat_map.outputs["Result"], hsv.inputs["Saturation"])
+    nt.links.new(val_map.outputs["Result"], hsv.inputs["Value"])
+    nt.links.new(color_socket, hsv.inputs["Color"])
+    return hsv.outputs["Color"]
+
+
+def _add_canopy_height_gradient(
+    nt: bpy.types.NodeTree,
+    base_color_socket: bpy.types.NodeSocket,
+    geom_pos_socket: bpy.types.NodeSocket,
+    crown_tint_rgba: tuple[float, float, float, float],
+    base_cool_rgba: tuple[float, float, float, float],
+    z_min: float = 0.18,
+    z_max: float = 0.95,
+    crown_strength: float = 0.38,
+    base_strength: float = 0.30,
+    noise_scale: float = 1.6,
+    noise_amp: float = 0.20,
+) -> bpy.types.NodeSocket:
+    """Blend Generated-Z + subtle noise into warmer sunlit crowns and cooler shaded canopy bases."""
+    tex_coord = nt.nodes.new("ShaderNodeTexCoord")
+    sep_xyz = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tex_coord.outputs["Generated"], sep_xyz.inputs["Vector"])
+
+    grad_noise = nt.nodes.new("ShaderNodeTexNoise")
+    grad_noise.inputs["Scale"].default_value = noise_scale
+    grad_noise.inputs["Detail"].default_value = 3.2
+    grad_noise.inputs["Distortion"].default_value = 0.45
+    nt.links.new(geom_pos_socket, grad_noise.inputs["Vector"])
+
+    noise_off = nt.nodes.new("ShaderNodeMapRange")
+    noise_off.inputs["From Min"].default_value = 0.0
+    noise_off.inputs["From Max"].default_value = 1.0
+    noise_off.inputs["To Min"].default_value = -noise_amp
+    noise_off.inputs["To Max"].default_value = noise_amp
+    noise_off.clamp = True
+    nt.links.new(grad_noise.outputs["Fac"], noise_off.inputs["Value"])
+
+    z_pert = nt.nodes.new("ShaderNodeMath")
+    z_pert.operation = "ADD"
+    nt.links.new(sep_xyz.outputs["Z"], z_pert.inputs[0])
+    nt.links.new(noise_off.outputs["Result"], z_pert.inputs[1])
+
+    height_map = nt.nodes.new("ShaderNodeMapRange")
+    height_map.inputs["From Min"].default_value = z_min
+    height_map.inputs["From Max"].default_value = z_max
+    height_map.inputs["To Min"].default_value = 0.0
+    height_map.inputs["To Max"].default_value = 1.0
+    height_map.clamp = True
+    nt.links.new(z_pert.outputs["Value"], height_map.inputs["Value"])
+
+    low_fac = nt.nodes.new("ShaderNodeMapRange")
+    low_fac.inputs["From Min"].default_value = 0.0
+    low_fac.inputs["From Max"].default_value = 0.52
+    low_fac.inputs["To Min"].default_value = base_strength
+    low_fac.inputs["To Max"].default_value = 0.0
+    low_fac.clamp = True
+    nt.links.new(height_map.outputs["Result"], low_fac.inputs["Value"])
+
+    mix_low = nt.nodes.new("ShaderNodeMix")
+    mix_low.data_type = "RGBA"
+    mix_low.inputs["B"].default_value = base_cool_rgba
+    nt.links.new(low_fac.outputs["Result"], mix_low.inputs["Factor"])
+    nt.links.new(base_color_socket, mix_low.inputs["A"])
+
+    top_fac = nt.nodes.new("ShaderNodeMapRange")
+    top_fac.inputs["From Min"].default_value = 0.48
+    top_fac.inputs["From Max"].default_value = 1.0
+    top_fac.inputs["To Min"].default_value = 0.0
+    top_fac.inputs["To Max"].default_value = crown_strength
+    top_fac.clamp = True
+    nt.links.new(height_map.outputs["Result"], top_fac.inputs["Value"])
+
+    mix_top = nt.nodes.new("ShaderNodeMix")
+    mix_top.data_type = "RGBA"
+    mix_top.inputs["B"].default_value = crown_tint_rgba
+    nt.links.new(top_fac.outputs["Result"], mix_top.inputs["Factor"])
+    nt.links.new(mix_low.outputs["Result"], mix_top.inputs["A"])
+    return mix_top.outputs["Result"]
+
+
 def make_cycles_conifer_foliage_material(
     name: str,
     dark_hex: str = "#1D3729",
     light_hex: str = "#345739",
     sunlit_hex: str = "#527241",
+    hue_spread: float = 0.022,
+    sat_range: tuple[float, float] = (0.86, 1.14),
+    val_range: tuple[float, float] = (0.84, 1.15),
 ) -> bpy.types.Material:
-    """Rich Painterly Conifer Foliage Shader with Distorted Oil-Brush Dabs & Matte Sheen."""
+    """Rich Painterly Conifer Foliage Shader with Height Gradient, Per-Tree HSV & Matte Brushwork."""
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -1708,7 +1845,6 @@ def make_cycles_conifer_foliage_material(
 
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    bsdf.inputs["Roughness"].default_value = 0.90
     if "Specular IOR Level" in bsdf.inputs:
         bsdf.inputs["Specular IOR Level"].default_value = 0.05
 
@@ -1756,7 +1892,40 @@ def make_cycles_conifer_foliage_material(
     mix_mottle.inputs["B"].default_value = deep_shadow
     nt.links.new(crevice_fac.outputs["Result"], mix_mottle.inputs["Factor"])
     nt.links.new(mix_sun.outputs["Result"], mix_mottle.inputs["A"])
-    nt.links.new(mix_mottle.outputs["Result"], bsdf.inputs["Base Color"])
+
+    sr, sg, sb, _ = hex_rgba(sunlit_hex)
+    crown_warm = (
+        min(0.94, sr * 1.12 + 0.025),
+        min(0.94, sg * 1.07 + 0.018),
+        min(0.94, sb * 0.90),
+        1.0,
+    )
+    dr, dg, db, _ = dark_rgba
+    base_cool = (dr * 0.58, dg * 0.70, min(1.0, db * 0.86 + 0.008), 1.0)
+    graded_col = _add_canopy_height_gradient(
+        nt,
+        mix_mottle.outputs["Result"],
+        geom.outputs["Position"],
+        crown_tint_rgba=crown_warm,
+        base_cool_rgba=base_cool,
+    )
+    final_col = _add_object_random_hsv(
+        nt,
+        graded_col,
+        hue_spread=hue_spread,
+        sat_range=sat_range,
+        val_range=val_range,
+    )
+    nt.links.new(final_col, bsdf.inputs["Base Color"])
+
+    rough_map = nt.nodes.new("ShaderNodeMapRange")
+    rough_map.inputs["From Min"].default_value = 0.25
+    rough_map.inputs["From Max"].default_value = 0.75
+    rough_map.inputs["To Min"].default_value = 0.82
+    rough_map.inputs["To Max"].default_value = 0.95
+    rough_map.clamp = True
+    nt.links.new(n_dab.outputs["Fac"], rough_map.inputs["Value"])
+    nt.links.new(rough_map.outputs["Result"], bsdf.inputs["Roughness"])
 
     bump = nt.nodes.new("ShaderNodeBump")
     bump.inputs["Strength"].default_value = 0.42
@@ -1815,50 +1984,322 @@ def _apply_painterly_brush_finish(
     mat: bpy.types.Material,
     tint_spread: float = 0.16,
     bump_strength: float = 0.22,
+    mode: str = "default",
 ):
-    """Apply matte oil-paint brushstroke modulation [0.78..0.94] + subtle impasto bump to any GLB material."""
+    """Apply matte oil-paint brushstroke modulation + natural HSV, height & surface relief."""
     nt = mat.node_tree
     bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
     if bsdf is None or bsdf.inputs["Base Color"].is_linked:
         return
 
     base = tuple(bsdf.inputs["Base Color"].default_value)
+    lum = 0.299 * base[0] + 0.587 * base[1] + 0.114 * base[2]
+    m_lower = mat.name.lower()
+    if mode == "architecture" and any(k in m_lower for k in ("waterfall", "foam", "stream")):
+        mode = "default"
+
     lo = 1.0 - tint_spread
     hi = min(1.14, 1.0 + tint_spread * 0.72)
     dark_col = (base[0] * lo, base[1] * lo, base[2] * lo, base[3])
     light_col = (min(1.0, base[0] * hi), min(1.0, base[1] * hi), min(1.0, base[2] * hi), base[3])
 
     geom = nt.nodes.new("ShaderNodeNewGeometry")
-    noise = nt.nodes.new("ShaderNodeTexNoise")
-    noise.inputs["Scale"].default_value = 2.8
-    noise.inputs["Detail"].default_value = 4.5
-    noise.inputs["Distortion"].default_value = 1.15
-    nt.links.new(geom.outputs["Position"], noise.inputs["Vector"])
 
-    mix_col = nt.nodes.new("ShaderNodeMix")
-    mix_col.data_type = "RGBA"
-    mix_col.inputs["A"].default_value = dark_col
-    mix_col.inputs["B"].default_value = light_col
-    nt.links.new(noise.outputs["Fac"], mix_col.inputs["Factor"])
-    nt.links.new(mix_col.outputs["Result"], bsdf.inputs["Base Color"])
+    if mode == "flora":
+        noise = nt.nodes.new("ShaderNodeTexNoise")
+        noise.inputs["Scale"].default_value = 2.8
+        noise.inputs["Detail"].default_value = 4.5
+        noise.inputs["Distortion"].default_value = 1.15
+        nt.links.new(geom.outputs["Position"], noise.inputs["Vector"])
 
-    rough_map = nt.nodes.new("ShaderNodeMapRange")
-    rough_map.inputs["From Min"].default_value = 0.25
-    rough_map.inputs["From Max"].default_value = 0.75
-    rough_map.inputs["To Min"].default_value = 0.78
-    rough_map.inputs["To Max"].default_value = 0.94
-    rough_map.clamp = True
-    nt.links.new(noise.outputs["Fac"], rough_map.inputs["Value"])
-    nt.links.new(rough_map.outputs["Result"], bsdf.inputs["Roughness"])
+        mix_col = nt.nodes.new("ShaderNodeMix")
+        mix_col.data_type = "RGBA"
+        mix_col.inputs["A"].default_value = dark_col
+        mix_col.inputs["B"].default_value = light_col
+        nt.links.new(noise.outputs["Fac"], mix_col.inputs["Factor"])
 
-    if "Specular IOR Level" in bsdf.inputs:
-        bsdf.inputs["Specular IOR Level"].default_value = 0.05
+        crown_warm = (
+            min(0.94, base[0] * 1.16 + 0.022),
+            min(0.94, base[1] * 1.12 + 0.018),
+            min(0.94, base[2] * 0.90),
+            1.0,
+        )
+        base_cool = (base[0] * 0.60, base[1] * 0.72, min(1.0, base[2] * 0.86 + 0.008), 1.0)
+        graded_col = _add_canopy_height_gradient(
+            nt,
+            mix_col.outputs["Result"],
+            geom.outputs["Position"],
+            crown_tint_rgba=crown_warm,
+            base_cool_rgba=base_cool,
+        )
+        final_col = _add_object_random_hsv(
+            nt,
+            graded_col,
+            hue_spread=0.022,
+            sat_range=(0.86, 1.14),
+            val_range=(0.84, 1.15),
+        )
+        nt.links.new(final_col, bsdf.inputs["Base Color"])
 
-    bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = bump_strength
-    bump.inputs["Distance"].default_value = 0.06
-    nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
-    nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+        rough_map = nt.nodes.new("ShaderNodeMapRange")
+        rough_map.inputs["From Min"].default_value = 0.25
+        rough_map.inputs["From Max"].default_value = 0.75
+        rough_map.inputs["To Min"].default_value = 0.80
+        rough_map.inputs["To Max"].default_value = 0.94
+        rough_map.clamp = True
+        nt.links.new(noise.outputs["Fac"], rough_map.inputs["Value"])
+        nt.links.new(rough_map.outputs["Result"], bsdf.inputs["Roughness"])
+
+        if "Specular IOR Level" in bsdf.inputs:
+            bsdf.inputs["Specular IOR Level"].default_value = 0.05
+
+        bump = nt.nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = max(bump_strength, 0.28)
+        bump.inputs["Distance"].default_value = 0.07
+        nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+        nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    elif mode == "bark":
+        mapping = nt.nodes.new("ShaderNodeMapping")
+        mapping.vector_type = "POINT"
+        mapping.inputs["Scale"].default_value = (3.0, 3.0, 0.65)
+        nt.links.new(geom.outputs["Position"], mapping.inputs["Vector"])
+
+        noise = nt.nodes.new("ShaderNodeTexNoise")
+        noise.inputs["Scale"].default_value = 3.6
+        noise.inputs["Detail"].default_value = 5.2
+        noise.inputs["Distortion"].default_value = 1.35
+        nt.links.new(mapping.outputs["Vector"], noise.inputs["Vector"])
+
+        mix_col = nt.nodes.new("ShaderNodeMix")
+        mix_col.data_type = "RGBA"
+        mix_col.inputs["A"].default_value = dark_col
+        mix_col.inputs["B"].default_value = light_col
+        nt.links.new(noise.outputs["Fac"], mix_col.inputs["Factor"])
+
+        final_col = _add_object_random_hsv(
+            nt,
+            mix_col.outputs["Result"],
+            hue_spread=0.012,
+            sat_range=(0.90, 1.10),
+            val_range=(0.88, 1.04) if lum > 0.55 else (0.84, 1.14),
+        )
+        nt.links.new(final_col, bsdf.inputs["Base Color"])
+
+        rough_map = nt.nodes.new("ShaderNodeMapRange")
+        rough_map.inputs["From Min"].default_value = 0.25
+        rough_map.inputs["From Max"].default_value = 0.75
+        rough_map.inputs["To Min"].default_value = 0.82
+        rough_map.inputs["To Max"].default_value = 0.95
+        rough_map.clamp = True
+        nt.links.new(noise.outputs["Fac"], rough_map.inputs["Value"])
+        nt.links.new(rough_map.outputs["Result"], bsdf.inputs["Roughness"])
+
+        if "Specular IOR Level" in bsdf.inputs:
+            bsdf.inputs["Specular IOR Level"].default_value = 0.05
+
+        bump = nt.nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = max(bump_strength, 0.28)
+        bump.inputs["Distance"].default_value = 0.06
+        nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+        nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    elif mode == "architecture":
+        stone_keys = (
+            "stone", "granite", "ashlar", "basalt", "limestone", "strata", "mesa",
+            "cliff", "rock", "plinth", "coping", "masonry", "brick", "chimney", "basecourse",
+        )
+        roof_keys = ("roof", "tile", "shingle", "slate", "thatch", "dome")
+        wood_keys = (
+            "wood", "timber", "larch", "spruce", "teak", "cedar", "oak", "pine",
+            "plank", "beam", "rafter", "shutter", "pier", "door", "bench", "post",
+            "fence", "bamboo", "sign",
+        )
+
+        if any(k in m_lower for k in stone_keys):
+            voro = nt.nodes.new("ShaderNodeTexVoronoi")
+            voro.feature = "DISTANCE_TO_EDGE"
+            voro.inputs["Scale"].default_value = 2.4
+            nt.links.new(geom.outputs["Position"], voro.inputs["Vector"])
+
+            voro_map = nt.nodes.new("ShaderNodeMapRange")
+            voro_map.inputs["From Min"].default_value = 0.0
+            voro_map.inputs["From Max"].default_value = 0.35
+            voro_map.inputs["To Min"].default_value = 0.0
+            voro_map.inputs["To Max"].default_value = 1.0
+            voro_map.clamp = True
+            nt.links.new(voro.outputs["Distance"], voro_map.inputs["Value"])
+
+            noise = nt.nodes.new("ShaderNodeTexNoise")
+            noise.inputs["Scale"].default_value = 3.6
+            noise.inputs["Detail"].default_value = 5.5
+            noise.inputs["Distortion"].default_value = 1.2
+            nt.links.new(geom.outputs["Position"], noise.inputs["Vector"])
+
+            blend_fac = nt.nodes.new("ShaderNodeMix")
+            blend_fac.data_type = "FLOAT"
+            blend_fac.inputs["Factor"].default_value = 0.60
+            nt.links.new(voro_map.outputs["Result"], blend_fac.inputs["A"])
+            nt.links.new(noise.outputs["Fac"], blend_fac.inputs["B"])
+
+            pattern_socket = blend_fac.outputs["Result"]
+            rough_min, rough_max = 0.78, 0.96
+            b_str, b_dist = max(bump_strength, 0.32), 0.075
+            add_base_weather = False
+
+        elif any(k in m_lower for k in roof_keys):
+            wave = nt.nodes.new("ShaderNodeTexWave")
+            wave.wave_type = "BANDS"
+            wave.bands_direction = "Z"
+            wave.wave_profile = "SAW"
+            wave.inputs["Scale"].default_value = 3.8
+            wave.inputs["Distortion"].default_value = 2.2
+            wave.inputs["Detail"].default_value = 3.5
+            nt.links.new(geom.outputs["Position"], wave.inputs["Vector"])
+
+            noise = nt.nodes.new("ShaderNodeTexNoise")
+            noise.inputs["Scale"].default_value = 3.2
+            noise.inputs["Detail"].default_value = 4.5
+            noise.inputs["Distortion"].default_value = 1.0
+            nt.links.new(geom.outputs["Position"], noise.inputs["Vector"])
+
+            blend_fac = nt.nodes.new("ShaderNodeMix")
+            blend_fac.data_type = "FLOAT"
+            blend_fac.inputs["Factor"].default_value = 0.55
+            nt.links.new(wave.outputs["Fac"], blend_fac.inputs["A"])
+            nt.links.new(noise.outputs["Fac"], blend_fac.inputs["B"])
+
+            pattern_socket = blend_fac.outputs["Result"]
+            rough_min, rough_max = 0.72, 0.94
+            b_str, b_dist = max(bump_strength, 0.30), 0.06
+            add_base_weather = False
+
+        elif any(k in m_lower for k in wood_keys):
+            mapping = nt.nodes.new("ShaderNodeMapping")
+            mapping.vector_type = "POINT"
+            mapping.inputs["Scale"].default_value = (1.4, 1.4, 4.8)
+            nt.links.new(geom.outputs["Position"], mapping.inputs["Vector"])
+
+            noise = nt.nodes.new("ShaderNodeTexNoise")
+            noise.inputs["Scale"].default_value = 3.0
+            noise.inputs["Detail"].default_value = 5.0
+            noise.inputs["Distortion"].default_value = 1.45
+            nt.links.new(mapping.outputs["Vector"], noise.inputs["Vector"])
+
+            pattern_socket = noise.outputs["Fac"]
+            rough_min, rough_max = 0.74, 0.92
+            b_str, b_dist = max(bump_strength, 0.24), 0.045
+            add_base_weather = False
+
+        else:
+            noise_coarse = nt.nodes.new("ShaderNodeTexNoise")
+            noise_coarse.inputs["Scale"].default_value = 1.9
+            noise_coarse.inputs["Detail"].default_value = 4.0
+            noise_coarse.inputs["Distortion"].default_value = 1.2
+            nt.links.new(geom.outputs["Position"], noise_coarse.inputs["Vector"])
+
+            noise_fine = nt.nodes.new("ShaderNodeTexNoise")
+            noise_fine.inputs["Scale"].default_value = 9.5
+            noise_fine.inputs["Detail"].default_value = 5.0
+            noise_fine.inputs["Distortion"].default_value = 0.4
+            nt.links.new(geom.outputs["Position"], noise_fine.inputs["Vector"])
+
+            blend_fac = nt.nodes.new("ShaderNodeMix")
+            blend_fac.data_type = "FLOAT"
+            blend_fac.inputs["Factor"].default_value = 0.35
+            nt.links.new(noise_coarse.outputs["Fac"], blend_fac.inputs["A"])
+            nt.links.new(noise_fine.outputs["Fac"], blend_fac.inputs["B"])
+
+            pattern_socket = blend_fac.outputs["Result"]
+            rough_min, rough_max = 0.78, 0.95
+            b_str, b_dist = max(bump_strength, 0.25), 0.05
+            add_base_weather = True
+
+        mix_col = nt.nodes.new("ShaderNodeMix")
+        mix_col.data_type = "RGBA"
+        mix_col.inputs["A"].default_value = dark_col
+        mix_col.inputs["B"].default_value = light_col
+        nt.links.new(pattern_socket, mix_col.inputs["Factor"])
+        arch_col = mix_col.outputs["Result"]
+
+        if add_base_weather:
+            tex_coord = nt.nodes.new("ShaderNodeTexCoord")
+            sep_xyz = nt.nodes.new("ShaderNodeSeparateXYZ")
+            nt.links.new(tex_coord.outputs["Generated"], sep_xyz.inputs["Vector"])
+
+            weather_fac = nt.nodes.new("ShaderNodeMapRange")
+            weather_fac.inputs["From Min"].default_value = 0.0
+            weather_fac.inputs["From Max"].default_value = 0.28
+            weather_fac.inputs["To Min"].default_value = 0.16
+            weather_fac.inputs["To Max"].default_value = 0.0
+            weather_fac.clamp = True
+            nt.links.new(sep_xyz.outputs["Z"], weather_fac.inputs["Value"])
+
+            mix_w = nt.nodes.new("ShaderNodeMix")
+            mix_w.data_type = "RGBA"
+            mix_w.inputs["B"].default_value = dark_col
+            nt.links.new(weather_fac.outputs["Result"], mix_w.inputs["Factor"])
+            nt.links.new(arch_col, mix_w.inputs["A"])
+            arch_col = mix_w.outputs["Result"]
+
+        final_col = _add_object_random_hsv(
+            nt,
+            arch_col,
+            hue_spread=0.011 if lum > 0.65 else 0.016,
+            sat_range=(0.88, 1.12) if lum > 0.65 else (0.86, 1.14),
+            val_range=(0.86, 1.03) if lum > 0.65 else (0.84, 1.14),
+        )
+        nt.links.new(final_col, bsdf.inputs["Base Color"])
+
+        rough_map = nt.nodes.new("ShaderNodeMapRange")
+        rough_map.inputs["From Min"].default_value = 0.20
+        rough_map.inputs["From Max"].default_value = 0.80
+        rough_map.inputs["To Min"].default_value = rough_min
+        rough_map.inputs["To Max"].default_value = rough_max
+        rough_map.clamp = True
+        nt.links.new(pattern_socket, rough_map.inputs["Value"])
+        nt.links.new(rough_map.outputs["Result"], bsdf.inputs["Roughness"])
+
+        if "Specular IOR Level" in bsdf.inputs:
+            bsdf.inputs["Specular IOR Level"].default_value = 0.06
+
+        bump = nt.nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = b_str
+        bump.inputs["Distance"].default_value = b_dist
+        nt.links.new(pattern_socket, bump.inputs["Height"])
+        nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+    else:
+        noise = nt.nodes.new("ShaderNodeTexNoise")
+        noise.inputs["Scale"].default_value = 2.8
+        noise.inputs["Detail"].default_value = 4.5
+        noise.inputs["Distortion"].default_value = 1.15
+        nt.links.new(geom.outputs["Position"], noise.inputs["Vector"])
+
+        mix_col = nt.nodes.new("ShaderNodeMix")
+        mix_col.data_type = "RGBA"
+        mix_col.inputs["A"].default_value = dark_col
+        mix_col.inputs["B"].default_value = light_col
+        nt.links.new(noise.outputs["Fac"], mix_col.inputs["Factor"])
+        nt.links.new(mix_col.outputs["Result"], bsdf.inputs["Base Color"])
+
+        rough_map = nt.nodes.new("ShaderNodeMapRange")
+        rough_map.inputs["From Min"].default_value = 0.25
+        rough_map.inputs["From Max"].default_value = 0.75
+        rough_map.inputs["To Min"].default_value = 0.78
+        rough_map.inputs["To Max"].default_value = 0.94
+        rough_map.clamp = True
+        nt.links.new(noise.outputs["Fac"], rough_map.inputs["Value"])
+        nt.links.new(rough_map.outputs["Result"], bsdf.inputs["Roughness"])
+
+        if "Specular IOR Level" in bsdf.inputs:
+            bsdf.inputs["Specular IOR Level"].default_value = 0.05
+
+        bump = nt.nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = bump_strength
+        bump.inputs["Distance"].default_value = 0.06
+        nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+        nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
 
 
 def harmonize_imported_materials(
@@ -1926,18 +2367,40 @@ def harmonize_imported_materials(
                 if base[1] > base[0] * 1.15 and base[1] > base[2] * 1.1:
                     if foliage_spruce is None:
                         foliage_spruce = make_cycles_conifer_foliage_material(
-                            "CyclesAlpineSpruceNeedle", "#163024", "#2E5536", "#5B7A3F"
+                            "CyclesAlpineSpruceNeedle",
+                            "#163024",
+                            "#2E5536",
+                            "#5B7A3F",
+                            hue_spread=0.024,
+                            sat_range=(0.86, 1.15),
+                            val_range=(0.82, 1.16),
                         )
                     slot.material = foliage_spruce
+                elif m.as_pointer() not in processed_mats:
+                    processed_mats.add(m.as_pointer())
+                    lum = 0.299 * base[0] + 0.587 * base[1] + 0.114 * base[2]
+                    if lum < 0.45:
+                        _apply_painterly_brush_finish(m, tint_spread=0.14, bump_strength=0.28, mode="bark")
+                    else:
+                        _apply_painterly_brush_finish(m, tint_spread=0.08, bump_strength=0.14, mode="default")
 
             elif kind == "flora_larch_gold":
                 base = bsdf.inputs["Base Color"].default_value
                 if base[0] > 0.25 and base[1] > 0.12:
                     if foliage_larch is None:
                         foliage_larch = make_cycles_conifer_foliage_material(
-                            "CyclesAlpineGoldenLarch", "#7B5B28", "#AA813B", "#CCA14B"
+                            "CyclesAlpineGoldenLarch",
+                            "#7B5B28",
+                            "#AA813B",
+                            "#CCA14B",
+                            hue_spread=0.022,
+                            sat_range=(0.88, 1.15),
+                            val_range=(0.84, 1.15),
                         )
                     slot.material = foliage_larch
+                elif m.as_pointer() not in processed_mats:
+                    processed_mats.add(m.as_pointer())
+                    _apply_painterly_brush_finish(m, tint_spread=0.14, bump_strength=0.28, mode="bark")
 
             elif kind == "flora_sakura":
                 if "Sakura" in m.name:
@@ -1945,22 +2408,57 @@ def harmonize_imported_materials(
                     if tier not in foliage_sakura:
                         if tier == "deep":
                             foliage_sakura[tier] = make_cycles_conifer_foliage_material(
-                                "CyclesSakuraDeep", "#7B2643", "#B8496B", "#EB8BA4"
+                                "CyclesSakuraDeep",
+                                "#7B2643",
+                                "#B8496B",
+                                "#EB8BA4",
+                                hue_spread=0.015,
+                                sat_range=(0.88, 1.12),
+                                val_range=(0.88, 1.08),
                             )
                         elif tier == "pale":
                             foliage_sakura[tier] = make_cycles_conifer_foliage_material(
-                                "CyclesSakuraPale", "#CF6D8B", "#F3AFC3", "#FCE6EE"
+                                "CyclesSakuraPale",
+                                "#CF6D8B",
+                                "#F3AFC3",
+                                "#FCE6EE",
+                                hue_spread=0.015,
+                                sat_range=(0.88, 1.12),
+                                val_range=(0.88, 1.08),
                             )
                         else:
                             foliage_sakura[tier] = make_cycles_conifer_foliage_material(
-                                "CyclesSakuraMid", "#A83E61", "#DE7190", "#FAC6D5"
+                                "CyclesSakuraMid",
+                                "#A83E61",
+                                "#DE7190",
+                                "#FAC6D5",
+                                hue_spread=0.015,
+                                sat_range=(0.88, 1.12),
+                                val_range=(0.88, 1.08),
                             )
                     slot.material = foliage_sakura[tier]
                 elif m.as_pointer() not in processed_mats:
                     processed_mats.add(m.as_pointer())
-                    _apply_painterly_brush_finish(m, tint_spread=0.16, bump_strength=0.22)
+                    _apply_painterly_brush_finish(m, tint_spread=0.16, bump_strength=0.28, mode="bark")
 
-            elif kind in ("world_flora", "world_landmark", "prop_boat", "desert_station", "prop_crossing_gate"):
+            elif kind == "world_flora":
+                if m.as_pointer() not in processed_mats:
+                    processed_mats.add(m.as_pointer())
+                    metallic = bsdf.inputs["Metallic"].default_value
+                    if metallic >= 0.25:
+                        bsdf.inputs["Roughness"].default_value = max(0.45, min(0.72, bsdf.inputs["Roughness"].default_value))
+                        if "Specular IOR Level" in bsdf.inputs:
+                            bsdf.inputs["Specular IOR Level"].default_value = 0.18
+                    else:
+                        is_bark = any(k in m.name.lower() for k in ("bark", "trunk", "coconut", "wood"))
+                        _apply_painterly_brush_finish(
+                            m,
+                            tint_spread=0.16,
+                            bump_strength=0.28,
+                            mode="bark" if is_bark else "flora",
+                        )
+
+            elif kind in ("world_landmark", "prop_boat", "desert_station", "prop_crossing_gate"):
                 cur_em = bsdf.inputs["Emission Strength"].default_value if "Emission Strength" in bsdf.inputs else 0.0
                 if cur_em > 0.1:
                     bsdf.inputs["Emission Strength"].default_value = max(0.28, window_emission)
@@ -1972,9 +2470,15 @@ def harmonize_imported_materials(
                         if "Specular IOR Level" in bsdf.inputs:
                             bsdf.inputs["Specular IOR Level"].default_value = 0.18
                     else:
+                        is_arch = kind in ("world_landmark", "desert_station")
                         spread = 0.14 if kind in ("prop_boat", "desert_station", "prop_crossing_gate") else 0.16
-                        bump = 0.18 if kind == "prop_boat" else 0.22
-                        _apply_painterly_brush_finish(m, tint_spread=spread, bump_strength=bump)
+                        bump = 0.18 if kind == "prop_boat" else (0.24 if is_arch else 0.22)
+                        _apply_painterly_brush_finish(
+                            m,
+                            tint_spread=spread,
+                            bump_strength=bump,
+                            mode="architecture" if is_arch else "default",
+                        )
 
             elif kind in ("train", "village"):
                 cur_em = bsdf.inputs["Emission Strength"].default_value if "Emission Strength" in bsdf.inputs else 0.0
@@ -1987,8 +2491,17 @@ def harmonize_imported_materials(
                 elif kind == "village" and m.as_pointer() not in processed_mats:
                     processed_mats.add(m.as_pointer())
                     metallic = bsdf.inputs["Metallic"].default_value
-                    if metallic < 0.25:
-                        _apply_painterly_brush_finish(m, tint_spread=0.14, bump_strength=0.20)
+                    if metallic >= 0.25:
+                        bsdf.inputs["Roughness"].default_value = max(0.45, min(0.72, bsdf.inputs["Roughness"].default_value))
+                        if "Specular IOR Level" in bsdf.inputs:
+                            bsdf.inputs["Specular IOR Level"].default_value = 0.18
+                    else:
+                        _apply_painterly_brush_finish(
+                            m,
+                            tint_spread=0.15,
+                            bump_strength=0.22,
+                            mode="architecture",
+                        )
                 elif kind == "train" and alpha >= 0.95:
                     src_ptr = m.as_pointer()
                     if src_ptr not in cloned_map:
