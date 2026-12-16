@@ -1,4 +1,4 @@
-"""World Atlas v4.0 — Authentic Real-World Railway Biomes, 60 Route Chapters & Camera Grammar.
+"""World Atlas v5.0 — Authentic Real-World Railway Biomes, 60 Route Chapters & Camera Grammar.
 
 Replaces the single Alpine-gorge cookie-cutter across all 12 World Tour countries with
 60 distinct real-world railway chapters (12 countries x 5 sub-locations), climate-locked
@@ -194,6 +194,26 @@ WORLD_ATLAS: list[dict] = [
         "mist_scale": 1.0,
         "station_slug": "station_alpine_halt",
         "water_prop_slug": None,
+        "allowed_liveries": [
+            "swiss_crimson",
+            "nordic_polar_blue",
+            "scotland_royal_scarlet",
+            "japan_emerald_sakura",
+        ],
+        "native_flora": [
+            "tree_spruce_tall",
+            "tree_spruce_full",
+            "tree_larch_green",
+            "tree_larch_golden",
+            "tree_spruce_snowy",
+            "bush_juniper_cluster",
+        ],
+        "secondary_props": [
+            "chalet_swiss_balcony",
+            "chalet_alpine_cottage",
+            "hut_shepherd_alm",
+        ],
+        "allow_electric_loco": True,
         "sub_locations": [
             {
                 "id": "landwasser_viaduct_gorge",
@@ -315,8 +335,25 @@ WORLD_ATLAS: list[dict] = [
         ],
         "mist_tint": "#DCE3EA",
         "mist_scale": 1.15,
-        "station_slug": "station_alpine_halt",
+        "station_slug": "station_world_timber_halt",
         "water_prop_slug": "prop_wooden_sampan_boat",
+        "allowed_liveries": [
+            "japan_emerald_sakura",
+            "swiss_crimson",
+            "vietnam_coastal_navy",
+            "mediterranean_teal_cream",
+        ],
+        "native_flora": [
+            "tree_sakura_blossom",
+            "tree_bamboo_grove",
+            "tree_pine_scots",
+            "tree_larch_golden",
+        ],
+        "secondary_props": [
+            "landmark_japanese_pagoda",
+            "landmark_torii_gate",
+        ],
+        "allow_electric_loco": True,
         "sub_locations": [
             {
                 "id": "kawaguchiko_fuji_shore",
@@ -445,8 +482,25 @@ WORLD_ATLAS: list[dict] = [
         ],
         "mist_tint": "#D2D9CE",
         "mist_scale": 1.05,
-        "station_slug": "station_alpine_halt",
+        "station_slug": "station_world_timber_halt",
         "water_prop_slug": "prop_wooden_sampan_boat",
+        "allowed_liveries": [
+            "vietnam_coastal_navy",
+            "desert_olive_brass",
+            "japan_emerald_sakura",
+            "western_iron_copper",
+        ],
+        "native_flora": [
+            "tree_bamboo_grove",
+            "tree_tropical_palm",
+            "tree_pine_scots",
+            "bush_juniper_cluster",
+        ],
+        "secondary_props": [
+            "landmark_vietnam_stilt_house",
+            "hut_shepherd_alm",
+        ],
+        "allow_electric_loco": False,
         "sub_locations": [
             {
                 "id": "haivan_langco_seawall",
@@ -576,8 +630,26 @@ WORLD_ATLAS: list[dict] = [
         ],
         "mist_tint": "#C4CCD1",
         "mist_scale": 0.95,
-        "station_slug": "station_alpine_halt",
+        "station_slug": "station_world_timber_halt",
         "water_prop_slug": None,
+        "allowed_liveries": [
+            "scotland_royal_scarlet",
+            "swiss_crimson",
+            "desert_olive_brass",
+            "nordic_polar_blue",
+        ],
+        "native_flora": [
+            "tree_pine_scots",
+            "tree_spruce_full",
+            "tree_spruce_tall",
+            "tree_larch_golden",
+            "bush_juniper_cluster",
+        ],
+        "secondary_props": [
+            "chalet_alpine_cottage",
+            "hut_shepherd_alm",
+        ],
+        "allow_electric_loco": True,
         "sub_locations": [
             {
                 "id": "glenfinnan_curved_viaduct",
@@ -704,8 +776,25 @@ WORLD_ATLAS: list[dict] = [
         ],
         "mist_tint": "#9DB6CC",
         "mist_scale": 0.95,
-        "station_slug": "station_alpine_halt",
+        "station_slug": "station_world_timber_halt",
         "water_prop_slug": None,
+        "allowed_liveries": [
+            "nordic_polar_blue",
+            "swiss_crimson",
+            "japan_emerald_sakura",
+            "scotland_royal_scarlet",
+        ],
+        "native_flora": [
+            "tree_birch_silver",
+            "tree_spruce_snowy",
+            "tree_spruce_tall",
+            "tree_pine_scots",
+        ],
+        "secondary_props": [
+            "landmark_norway_rorbu",
+            "hut_shepherd_alm",
+        ],
+        "allow_electric_loco": True,
         "sub_locations": [
             {
                 "id": "flamsbana_kjosfossen_ledge",
@@ -827,8 +916,23 @@ WORLD_ATLAS: list[dict] = [
         ],
         "mist_tint": "#D8A987",
         "mist_scale": 1.15,
-        "station_slug": "station_alpine_halt",
+        "station_slug": "prop_desert_station_arch",
         "water_prop_slug": None,
+        "allowed_liveries": [
+            "western_iron_copper",
+            "desert_olive_brass",
+            "scotland_royal_scarlet",
+            "vietnam_coastal_navy",
+        ],
+        "native_flora": [
+            "tree_saguaro_cactus",
+            "bush_juniper_cluster",
+        ],
+        "secondary_props": [
+            "hut_shepherd_alm",
+            "landmark_desert_kasbah",
+        ],
+        "allow_electric_loco": False,
         "sub_locations": [
             {
                 "id": "colorado_gorge_steel_truss",
@@ -941,8 +1045,23 @@ WORLD_ATLAS: list[dict] = [
         ],
         "mist_tint": "#C9D7DE",
         "mist_scale": 1.05,
-        "station_slug": "station_alpine_halt",
+        "station_slug": "station_world_timber_halt",
         "water_prop_slug": "prop_felucca_sailboat",
+        "allowed_liveries": [
+            "mediterranean_teal_cream",
+            "swiss_crimson",
+            "western_iron_copper",
+            "vietnam_coastal_navy",
+        ],
+        "native_flora": [
+            "tree_mediterranean_cypress",
+            "tree_tropical_palm",
+            "bush_juniper_cluster",
+        ],
+        "secondary_props": [
+            "landmark_amalfi_villa",
+        ],
+        "allow_electric_loco": True,
         "sub_locations": [
             {
                 "id": "amalfi_pastel_cliff_coast",
@@ -1074,8 +1193,24 @@ WORLD_ATLAS: list[dict] = [
         ],
         "mist_tint": "#CBDCE6",
         "mist_scale": 1.05,
-        "station_slug": "station_alpine_halt",
+        "station_slug": "station_world_timber_halt",
         "water_prop_slug": "prop_felucca_sailboat",
+        "allowed_liveries": [
+            "mediterranean_teal_cream",
+            "nordic_polar_blue",
+            "desert_olive_brass",
+            "vietnam_coastal_navy",
+        ],
+        "native_flora": [
+            "tree_mediterranean_cypress",
+            "tree_tropical_palm",
+            "bush_juniper_cluster",
+        ],
+        "secondary_props": [
+            "landmark_santorini_dome",
+            "landmark_greek_windmill",
+        ],
+        "allow_electric_loco": False,
         "sub_locations": [
             {
                 "id": "oia_caldera_harbor",
@@ -1210,6 +1345,19 @@ WORLD_ATLAS: list[dict] = [
         "mist_scale": 1.10,
         "station_slug": "prop_desert_station_arch",
         "water_prop_slug": "prop_felucca_sailboat",
+        "allowed_liveries": [
+            "desert_olive_brass",
+            "western_iron_copper",
+            "mediterranean_teal_cream",
+            "vietnam_coastal_navy",
+        ],
+        "native_flora": [
+            "tree_tropical_palm",
+        ],
+        "secondary_props": [
+            "landmark_desert_kasbah",
+        ],
+        "allow_electric_loco": False,
         "sub_locations": [
             {
                 "id": "giza_horizon_flatland",
@@ -1353,8 +1501,24 @@ WORLD_ATLAS: list[dict] = [
         ],
         "mist_tint": "#C8DDD4",
         "mist_scale": 0.92,
-        "station_slug": "station_alpine_halt",
+        "station_slug": "station_world_timber_halt",
         "water_prop_slug": "prop_wooden_sampan_boat",
+        "allowed_liveries": [
+            "desert_olive_brass",
+            "japan_emerald_sakura",
+            "vietnam_coastal_navy",
+            "scotland_royal_scarlet",
+        ],
+        "native_flora": [
+            "tree_bamboo_grove",
+            "tree_pine_scots",
+            "bush_juniper_cluster",
+        ],
+        "secondary_props": [
+            "landmark_chinese_pavilion",
+            "landmark_vietnam_stilt_house",
+        ],
+        "allow_electric_loco": False,
         "sub_locations": [
             {
                 "id": "li_river_karst_shore",
@@ -1483,8 +1647,24 @@ WORLD_ATLAS: list[dict] = [
         ],
         "mist_tint": "#B8CAE0",
         "mist_scale": 1.05,
-        "station_slug": "station_alpine_halt",
+        "station_slug": "station_world_timber_halt",
         "water_prop_slug": None,
+        "allowed_liveries": [
+            "nordic_polar_blue",
+            "scotland_royal_scarlet",
+            "vietnam_coastal_navy",
+            "western_iron_copper",
+        ],
+        "native_flora": [
+            "tree_birch_silver",
+            "tree_spruce_snowy",
+            "tree_spruce_full",
+        ],
+        "secondary_props": [
+            "chalet_alpine_cottage",
+            "hut_shepherd_alm",
+        ],
+        "allow_electric_loco": True,
         "sub_locations": [
             {
                 "id": "baikal_frozen_taiga_plain",
@@ -1608,8 +1788,25 @@ WORLD_ATLAS: list[dict] = [
         ],
         "mist_tint": "#CAD9CF",
         "mist_scale": 0.95,
-        "station_slug": "station_alpine_halt",
+        "station_slug": "station_world_timber_halt",
         "water_prop_slug": None,
+        "allowed_liveries": [
+            "western_iron_copper",
+            "desert_olive_brass",
+            "scotland_royal_scarlet",
+            "vietnam_coastal_navy",
+        ],
+        "native_flora": [
+            "tree_andes_cloud_canopy",
+            "tree_andes_polylepis",
+            "tree_bamboo_grove",
+            "bush_juniper_cluster",
+        ],
+        "secondary_props": [
+            "landmark_inca_terrace_ruin",
+            "hut_shepherd_alm",
+        ],
+        "allow_electric_loco": False,
         "sub_locations": [
             {
                 "id": "urubamba_canyon_steel_truss",

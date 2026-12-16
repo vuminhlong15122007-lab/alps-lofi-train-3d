@@ -32,7 +32,19 @@ from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Euler, Vector
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+GLB_DIR = REPO_ROOT / "models" / "glb"
 sys.path.insert(0, str(REPO_ROOT))
+
+
+def _glb_exists(slug: str | None) -> bool:
+    return bool(slug) and (GLB_DIR / f"{slug}.glb").is_file()
+
+
+def _resolve_glb_slug(primary: str | None, fallback: str) -> str:
+    if primary and _glb_exists(primary):
+        return primary
+    return fallback
+
 
 from blender_engine.cycles_shaders import (  # noqa: E402
     configure_oil_painting_compositor,
@@ -295,14 +307,21 @@ def _mesa_monolith(
 
 
 def build_height_sampler(spec: dict, bridge_half: float, track_y_fn, water_z: float | None = None):
-    """Multi-Biome World Terrain Heightfield supporting all 12 destinations and 9 Core v4 stage topologies."""
+    """Multi-Biome World Terrain Heightfield supporting all 12 destinations and 9 Core v5 stage topologies."""
     seed = int(spec["seed"])
+    tv = spec.get("terrain_variation") or {}
+    t_seed = int(tv.get("terrain_seed", seed))
+    canyon_w_scale = float(tv.get("canyon_width_scale", 1.0))
+    ridge_h_scale = float(tv.get("ridge_height_scale", 1.0))
+    nx_shift = float(tv.get("noise_shift_x", 0.0))
+    ny_shift = float(tv.get("noise_shift_y", 0.0))
+
     region_id = spec["region"]["id"]
     _, sub_loc, mirror_x = _get_scene_sub_loc(spec)
     stage_layout = sub_loc.get("stage_layout", spec["topology"].get("stage_layout", "grand_viaduct"))
     canyon_depth = float(spec["region"]["canyon_depth"])
     eff_water_z = float(water_z) if water_z is not None else (-canyon_depth + 0.35)
-    ridge_h = float(spec["region"]["ridge_height"])
+    ridge_h = float(spec["region"]["ridge_height"]) * ridge_h_scale
     has_lake = bool(spec["region"].get("has_lake", False))
     has_oasis = bool(sub_loc.get("has_oasis", region_id == "egypt_sahara_oasis"))
 
@@ -312,9 +331,11 @@ def build_height_sampler(spec: dict, bridge_half: float, track_y_fn, water_z: fl
         ty = track_y_fn(x)
         dy_track = y - ty
 
-        hills = fbm2(mx * 0.017 + 2.1, y * 0.017 - 1.3, seed, 4)
-        ridge = ridged_fbm2(mx * 0.011 - 1.4, y * 0.011 + 2.7, seed + 307, 4)
-        crag = fbm2(mx * 0.045, y * 0.045, seed + 709, 3) * 2.4 + (ridged_fbm2(mx * 0.09, y * 0.09, seed + 911, 3) - 0.5) * 1.4
+        sx_n = mx + nx_shift
+        sy_n = y + ny_shift
+        hills = fbm2(sx_n * 0.017 + 2.1, sy_n * 0.017 - 1.3, t_seed, 4)
+        ridge = ridged_fbm2(sx_n * 0.011 - 1.4, sy_n * 0.011 + 2.7, t_seed + 307, 4)
+        crag = fbm2(sx_n * 0.045, sy_n * 0.045, t_seed + 709, 3) * 2.4 + (ridged_fbm2(sx_n * 0.09, sy_n * 0.09, t_seed + 911, 3) - 0.5) * 1.4
 
         # ------------------------------------------------------------------
         # Topology A1: River Delta Flatland & Low Trestle Bridge (Nile / Mekong / Floodplain)
@@ -451,17 +472,27 @@ def build_height_sampler(spec: dict, bridge_half: float, track_y_fn, water_z: fl
             if is_tun and abs(x) > bridge_half - 1.8 and dy_track > -13.5:
                 cape_t = min(1.0, max(0.0, (dy_track + 13.5) / 8.0))
                 cape_s = cape_t * cape_t * (3.0 - 2.0 * cape_t)
-                lat_t = min(1.0, max(0.0, (abs(dy_track) - 2.5) / 1.8))
+                lat_t = min(1.0, max(0.0, (abs(dy_track) - 2.35) / 1.55))
                 lat_s = lat_t * lat_t * (3.0 - 2.0 * lat_t)
-                flank_in = min(1.0, max(0.0, (abs(x) - (bridge_half - 0.8)) / 3.2))
-                bore_in = min(1.0, max(0.0, (abs(x) - (bridge_half + 9.2)) / 6.5))
+                flank_in = min(1.0, max(0.0, (abs(x) - (bridge_half - 1.0)) / 3.0))
+                bore_in = min(1.0, max(0.0, (abs(x) - (bridge_half + 7.2)) / 5.5))
                 into = bore_in * (1.0 - lat_s) + max(bore_in, flank_in) * lat_s
                 into_s = into * into * (3.0 - 2.0 * into) * cape_s
                 headland_z = 11.5 + hills * 12.0 + into_s * 16.0
                 z = z * (1.0 - into_s * 0.96) + max(z, headland_z) * (into_s * 0.96)
-                if abs(x) <= bridge_half + 9.4 and abs(dy_track) < 3.4:
-                    bore_m = math.exp(-((dy_track / 2.5) ** 2)) * min(1.0, max(0.0, (abs(x) - (bridge_half - 1.5)) / 2.0))
+                if abs(x) > bridge_half - 2.2 and abs(x) < bridge_half + 10.8 and abs(dy_track) < 3.4:
+                    bore_start = min(1.0, max(0.0, (abs(x) - (bridge_half - 2.0)) / 1.8))
+                    bore_end = min(1.0, max(0.0, ((bridge_half + 10.6) - abs(x)) / 3.4))
+                    bore_m = (
+                        math.exp(-((dy_track / 2.45) ** 2))
+                        * (bore_start * bore_start * (3.0 - 2.0 * bore_start))
+                        * (bore_end * bore_end * (3.0 - 2.0 * bore_end))
+                    )
                     z = z * (1.0 - bore_m * 0.99) + (-0.12) * (bore_m * 0.99)
+            elif dy_sea > -0.5 and z > -0.06:
+                track_clear = math.exp(-((dy_track / 4.2) ** 2))
+                if track_clear > 0.005:
+                    z = z * (1.0 - track_clear * 0.96) + (-0.08) * (track_clear * 0.96)
             return z
 
         # ------------------------------------------------------------------
@@ -474,8 +505,10 @@ def build_height_sampler(spec: dict, bridge_half: float, track_y_fn, water_z: fl
             back_t = min(1.0, max(0.0, (dy_track - 12.0) / 44.0))
             back_s = back_t * back_t * (3.0 - 2.0 * back_t)
             town_terrace = 0.2 + hills * 3.0 + back_s * (16.0 + ridge * 16.0) + crag * 0.65
-            if mx < -18.0 and y > -12.0:
-                town_terrace += min(1.0, (-mx - 18.0) / 24.0) * 5.5
+            if mx < -18.0 and dy_track > 6.5:
+                knoll_y = min(1.0, (dy_track - 6.5) / 14.0)
+                knoll_y_s = knoll_y * knoll_y * (3.0 - 2.0 * knoll_y)
+                town_terrace += min(1.0, (-mx - 18.0) / 24.0) * 5.5 * knoll_y_s
             z = sea_z * (1.0 - harbor_s) + town_terrace * harbor_s
             plaza_x = max(0.0, 1.0 - abs(x) / 56.0)
             plaza_y = math.exp(-(((dy_track - 6.0) / 8.5) ** 2))
@@ -485,26 +518,36 @@ def build_height_sampler(spec: dict, bridge_half: float, track_y_fn, water_z: fl
                 pyr_flat = min(1.0, max(0.0, (y - 135.0) / 36.0))
                 z = z * (1.0 - pyr_flat * 0.80) + (-2.05) * (pyr_flat * 0.80)
             is_tun = (x < 0 and bool(sub_loc.get("left_tunnel"))) or (x > 0 and bool(sub_loc.get("right_tunnel")))
+            if not (is_tun and abs(x) > bridge_half - 1.5):
+                track_clear = math.exp(-((dy_track / 4.8) ** 2))
+                if track_clear > 0.005:
+                    z = z * (1.0 - track_clear * 0.97) + (-0.08) * (track_clear * 0.97)
             if is_tun and abs(x) > bridge_half - 1.8 and dy_track > -13.5:
                 cape_t = min(1.0, max(0.0, (dy_track + 13.5) / 8.0))
                 cape_s = cape_t * cape_t * (3.0 - 2.0 * cape_t)
-                lat_t = min(1.0, max(0.0, (abs(dy_track) - 2.5) / 1.8))
+                lat_t = min(1.0, max(0.0, (abs(dy_track) - 2.35) / 1.55))
                 lat_s = lat_t * lat_t * (3.0 - 2.0 * lat_t)
-                flank_in = min(1.0, max(0.0, (abs(x) - (bridge_half - 0.8)) / 3.2))
-                bore_in = min(1.0, max(0.0, (abs(x) - (bridge_half + 9.2)) / 6.5))
+                flank_in = min(1.0, max(0.0, (abs(x) - (bridge_half - 1.0)) / 3.0))
+                bore_in = min(1.0, max(0.0, (abs(x) - (bridge_half + 7.2)) / 5.5))
                 into = bore_in * (1.0 - lat_s) + max(bore_in, flank_in) * lat_s
                 into_s = into * into * (3.0 - 2.0 * into) * cape_s
                 headland_z = 11.0 + hills * 11.0 + into_s * 15.0
                 z = z * (1.0 - into_s * 0.96) + max(z, headland_z) * (into_s * 0.96)
-                if abs(x) <= bridge_half + 9.4 and abs(dy_track) < 3.4:
-                    bore_m = math.exp(-((dy_track / 2.5) ** 2)) * min(1.0, max(0.0, (abs(x) - (bridge_half - 1.5)) / 2.0))
+                if abs(x) > bridge_half - 2.2 and abs(x) < bridge_half + 10.8 and abs(dy_track) < 3.4:
+                    bore_start = min(1.0, max(0.0, (abs(x) - (bridge_half - 2.0)) / 1.8))
+                    bore_end = min(1.0, max(0.0, ((bridge_half + 10.6) - abs(x)) / 3.4))
+                    bore_m = (
+                        math.exp(-((dy_track / 2.45) ** 2))
+                        * (bore_start * bore_start * (3.0 - 2.0 * bore_start))
+                        * (bore_end * bore_end * (3.0 - 2.0 * bore_end))
+                    )
                     z = z * (1.0 - bore_m * 0.99) + (-0.12) * (bore_m * 0.99)
             return z
 
         # ------------------------------------------------------------------
         # Topology D: Dramatic Canyon / Viaduct / Truss Bridge / Tunnel Ledge
         # ------------------------------------------------------------------
-        gorge_w = 24.0 + max(0.0, 16.0 - y * 0.06)
+        gorge_w = max(18.0, (24.0 + max(0.0, 16.0 - y * 0.06)) * canyon_w_scale)
         if region_id == "norway_flam_fjord":
             gorge_w += 10.0
         dx_abs = abs(x - rx)
@@ -546,32 +589,39 @@ def build_height_sampler(spec: dict, bridge_half: float, track_y_fn, water_z: fl
         stream_mask = math.exp(-((river_dist / stream_w) ** 2))
         z = z * (1.0 - stream_mask * 0.92) + (eff_water_z - 1.8) * (stream_mask * 0.92)
 
-        if stage_layout == "mountain_tunnel_ledge" and y > ty + 4.5:
-            wall_back = min(1.0, (y - ty - 4.5) / 20.0)
-            z = max(z, 2.0 + wall_back * (26.0 + hills * 12.0))
+        if stage_layout == "mountain_tunnel_ledge" and dy_track > 5.0:
+            wb_t = min(1.0, (dy_track - 5.0) / 22.0)
+            wb_s = wb_t * wb_t * (3.0 - 2.0 * wb_t)
+            z = max(z, 1.5 + wb_s * (27.0 + hills * 12.0))
 
-        tx_emb = min(1.0, max(0.0, (abs(x) - (bridge_half - 6.0)) / 10.0))
+        tx_emb = min(1.0, max(0.0, (abs(x) - (bridge_half - 10.0)) / 9.0))
         sx = tx_emb * tx_emb * (3.0 - 2.0 * tx_emb)
         if sx > 0.0:
-            corr = math.exp(-((dy_track / 6.0) ** 2)) * sx
+            corr = math.exp(-((dy_track / 5.4) ** 2)) * sx
             is_tun = (x < 0 and bool(sub_loc.get("left_tunnel"))) or (x > 0 and bool(sub_loc.get("right_tunnel")))
             if is_tun:
-                # Smooth bore opening (0 inside track bore |dy|<2.5, 1 outside portal masonry wings |dy|>4.4)
-                lat_t = min(1.0, max(0.0, (abs(dy_track) - 2.5) / 1.9))
+                # Tight portal flank hug + smoothly tapered tunnel bore end (no cliff clipping or protruding wings)
+                lat_t = min(1.0, max(0.0, (abs(dy_track) - 2.35) / 1.55))
                 lat_s = lat_t * lat_t * (3.0 - 2.0 * lat_t)
-                flank_in = min(1.0, max(0.0, (abs(x) - (bridge_half - 1.4)) / 4.2))
-                bore_in = min(1.0, max(0.0, (abs(x) - (bridge_half + 9.2)) / 6.5))
+                flank_in = min(1.0, max(0.0, (abs(x) - (bridge_half - 1.0)) / 3.0))
+                bore_in = min(1.0, max(0.0, (abs(x) - (bridge_half + 7.2)) / 5.5))
                 into = bore_in * (1.0 - lat_s) + max(bore_in, flank_in) * lat_s
                 into_s = into * into * (3.0 - 2.0 * into)
-                lat_cover = max(0.70, math.exp(-((dy_track / 22.0) ** 2))) if dy_track >= 0.0 else math.exp(-((dy_track / 8.5) ** 2))
+                lat_cover = max(0.75, math.exp(-((dy_track / 24.0) ** 2))) if dy_track >= 0.0 else math.exp(-((dy_track / 11.5) ** 2))
                 cliff_z = 11.5 + hills * 14.0 + into_s * 16.0
                 w_cliff = into_s * lat_cover * 0.96
                 z = z * (1.0 - w_cliff) + max(z, cliff_z) * w_cliff
-                if abs(dy_track) < 3.4 and abs(x) <= bridge_half + 9.4:
-                    mouth = math.exp(-((dy_track / 2.5) ** 2)) * min(1.0, max(0.0, (abs(x) - (bridge_half - 1.4)) / 2.0))
-                    z = z * (1.0 - mouth * 0.99) + (-0.10) * (mouth * 0.99)
+                if abs(dy_track) < 3.4 and abs(x) > bridge_half - 2.2 and abs(x) < bridge_half + 10.8:
+                    bore_start = min(1.0, max(0.0, (abs(x) - (bridge_half - 2.0)) / 1.8))
+                    bore_end = min(1.0, max(0.0, ((bridge_half + 10.6) - abs(x)) / 3.4))
+                    mouth = (
+                        math.exp(-((dy_track / 2.45) ** 2))
+                        * (bore_start * bore_start * (3.0 - 2.0 * bore_start))
+                        * (bore_end * bore_end * (3.0 - 2.0 * bore_end))
+                    )
+                    z = z * (1.0 - mouth * 0.99) + (-0.12) * (mouth * 0.99)
             else:
-                z = z * (1.0 - corr * 0.94) + (-0.02) * (corr * 0.94)
+                z = z * (1.0 - corr * 0.98) + (-0.10) * (corr * 0.98)
 
         return z
 
@@ -685,6 +735,12 @@ DISTANT_MOUNTAIN_PROFILES = {
 def build_distant_mountain_layers(spec: dict, col: bpy.types.Collection, terrain_mat: bpy.types.Material):
     """Build 3 iconic oil-painted distant massif layers (Matterhorn Alps, Mt. Fuji, Guilin Karsts, Grand Canyon Mesas, etc.)."""
     seed = int(spec["seed"])
+    tv = spec.get("terrain_variation") or {}
+    t_seed = int(tv.get("terrain_seed", seed))
+    ridge_h_scale = float(tv.get("ridge_height_scale", 1.0))
+    nx_shift = float(tv.get("noise_shift_x", 0.0)) * 0.45
+    ny_shift = float(tv.get("noise_shift_y", 0.0)) * 0.35
+
     region_id = spec["region"]["id"]
     _, sub_loc, mirror_x = _get_scene_sub_loc(spec)
     stage_layout = sub_loc.get("stage_layout", spec["topology"].get("stage_layout", "grand_viaduct"))
@@ -699,6 +755,7 @@ def build_distant_mountain_layers(spec: dict, col: bpy.types.Collection, terrain
 
         y_mid = 0.5 * (yr[0] + yr[1])
         y_half = 0.5 * (yr[1] - yr[0])
+        eff_amp_h = amp_h * (0.85 + 0.15 * ridge_h_scale)
 
         def _ridge_z(
             x: float,
@@ -707,15 +764,17 @@ def build_distant_mountain_layers(spec: dict, col: bpy.types.Collection, terrain
             y_mid=y_mid,
             y_half=y_half,
             base_h=base_h,
-            amp_h=amp_h,
+            amp_h=eff_amp_h,
             region_id=region_id,
             stage_layout=stage_layout,
         ):
             xm = x * mirror_x
+            xn = xm + nx_shift
+            yn = y + ny_shift
             env = max(0.0, 1.0 - ((y - y_mid) / y_half) ** 2)
-            r_main = ridged_fbm2(xm * 0.017 + idx * 3.7, y * 0.015, seed + 900 + idx * 137, 5)
-            r_fine = ridged_fbm2(xm * 0.048 - idx * 2.1, y * 0.040, seed + 1400 + idx * 71, 4)
-            crag = fbm2(xm * 0.036, y * 0.036, seed + 1700 + idx * 43, 3) * 5.8 - 2.6
+            r_main = ridged_fbm2(xn * 0.017 + idx * 3.7, yn * 0.015, t_seed + 900 + idx * 137, 5)
+            r_fine = ridged_fbm2(xn * 0.048 - idx * 2.1, yn * 0.040, t_seed + 1400 + idx * 71, 4)
+            crag = fbm2(xn * 0.036, yn * 0.036, t_seed + 1700 + idx * 43, 3) * 5.8 - 2.6
 
             if region_id == "japan_fuji_sakura":
                 if idx == 0:
@@ -743,8 +802,8 @@ def build_distant_mountain_layers(spec: dict, col: bpy.types.Collection, terrain
                 return -20.0 + max(env * (base_h + r_fine * 6.0), env * 0.35 * base_h + karst_sum + crag * 0.7)
 
             if region_id == "usa_grand_canyon":
-                wx = (fbm2(xm * 0.02 + idx * 1.9, y * 0.02, seed + 1901, 3) - 0.5) * 16.0
-                wy = (fbm2(xm * 0.02 - 1.3, y * 0.02 + idx * 2.1, seed + 2011, 3) - 0.5) * 12.0
+                wx = (fbm2(xn * 0.02 + idx * 1.9, yn * 0.02, t_seed + 1901, 3) - 0.5) * 16.0
+                wy = (fbm2(xn * 0.02 - 1.3, yn * 0.02 + idx * 2.1, t_seed + 2011, 3) - 0.5) * 12.0
                 if idx == 0:
                     if stage_layout == "desert_mesa_corridor":
                         mesas = [(-118.0, 224.0, 48.0, 22.0, 40.0, None), (46.0, 228.0, 40.0, 20.0, 36.0, None)]
@@ -761,7 +820,7 @@ def build_distant_mountain_layers(spec: dict, col: bpy.types.Collection, terrain
                 return -20.0 + h_tot
 
             if region_id == "egypt_sahara_oasis":
-                wave = math.sin(xm * 0.025 + idx * 1.4) * 3.5 + r_main * amp_h * 0.65
+                wave = math.sin(xn * 0.025 + idx * 1.4) * 3.5 + r_main * amp_h * 0.65
                 return -10.0 + env * (base_h + wave + crag * 0.4)
 
             if region_id in ("vietnam_haivan_terrace", "italy_amalfi_tuscany", "greece_santorini_aegean"):
@@ -1041,39 +1100,52 @@ def _build_tunnel_headland_cap(
     water_z: float,
     seed: int,
     material: bpy.types.Material,
+    track_yaw_fn=None,
 ) -> bpy.types.Object:
     """3D smooth rocky overburden arch burying the 10m tunnel barrel while keeping the horseshoe bore open."""
     bm = bmesh.new()
-    n_u = 12
-    n_k = 13
+    n_u = 20
+    n_k = 17
     inner_rings: list[list] = []
     outer_rings: list[list] = []
     bot_z = min(-2.2, water_z - 2.4)
+    r_in = 2.82
 
     for iu in range(n_u + 1):
         u = iu / n_u
-        x = sign_x * (bridge_half + 1.95 + u * 12.6)
-        yc = track_y_fn(x)
-        gt = min(1.0, u / 0.22)
-        grow = gt * gt * (3.0 - 2.0 * gt)
-        dy_front = 4.20 + 6.6 * grow
-        dy_back = 4.20 + 8.5 * grow
-        z_crest = 6.50 + (7.8 + 4.8 * u) * grow
+        x_c = sign_x * (bridge_half + 1.85 + u * 14.0)
+        y_c = track_y_fn(x_c)
+        if track_yaw_fn is not None:
+            yaw = track_yaw_fn(x_c)
+        else:
+            yaw = math.atan2((track_y_fn(x_c + 0.5) - track_y_fn(x_c - 0.5)), 1.0)
+        nx = -math.sin(yaw)
+        ny = math.cos(yaw)
 
-        in_ring = [bm.verts.new((x, yc - 2.78, bot_z))]
-        out_ring = [bm.verts.new((x, yc - dy_front, bot_z))]
+        gt = min(1.0, u / 0.40)
+        grow = gt * gt * (3.0 - 2.0 * gt)
+        dy_front = 3.95 + 7.2 * grow
+        dy_back = 4.65 + 9.5 * grow
+        z_crest = 6.20 + (8.6 + 5.2 * u) * grow
+
+        def _pt(lat: float, zv: float) -> tuple[float, float, float]:
+            return (x_c + lat * nx, y_c + lat * ny, zv)
+
+        in_ring = [bm.verts.new(_pt(-r_in, bot_z))]
+        out_ring = [bm.verts.new(_pt(-dy_front, bot_z))]
         for ik in range(1, n_k - 1):
             ang = math.pi * (ik - 1) / (n_k - 3)
             ca, sa = math.cos(ang), math.sin(ang)
-            in_ring.append(bm.verts.new((x, yc - 2.78 * ca, 2.60 + 2.78 * sa)))
+            in_ring.append(bm.verts.new(_pt(-r_in * ca, 2.60 + r_in * sa)))
             rad_y = dy_front if ca >= 0.0 else dy_back
-            yo = yc - rad_y * ca
-            crag_j = (fbm2(x * 0.085, yo * 0.085, seed + 733, 3) - 0.5) * 2.5 * grow
-            arch_lift = sa ** 0.56
+            lat_o = -rad_y * ca
+            px_o, py_o, _ = _pt(lat_o, 0.0)
+            crag_j = (fbm2(px_o * 0.075, py_o * 0.075, seed + 733, 3) - 0.5) * 2.1 * grow
+            arch_lift = sa ** 0.58
             zo = (bot_z + 0.8) * (1.0 - arch_lift) + (z_crest + crag_j) * arch_lift
-            out_ring.append(bm.verts.new((x, yo, max(zo, 2.60 + 2.95 * sa))))
-        in_ring.append(bm.verts.new((x, yc + 2.78, bot_z)))
-        out_ring.append(bm.verts.new((x, yc + dy_back, bot_z)))
+            out_ring.append(bm.verts.new((px_o, py_o, max(zo, 2.60 + (r_in + 0.18) * sa))))
+        in_ring.append(bm.verts.new(_pt(r_in, bot_z)))
+        out_ring.append(bm.verts.new(_pt(dy_back, bot_z)))
         inner_rings.append(in_ring)
         outer_rings.append(out_ring)
 
@@ -1101,7 +1173,7 @@ def _build_tunnel_headland_cap(
 
 
 def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
-    """Build complete Blender 4.2 LTS Cycles World-Tour scene from Core v4 catalog specification."""
+    """Build complete Blender 4.2 LTS Cycles World-Tour scene from Core v5 catalog specification."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.render.resolution_x = 1920
@@ -1380,7 +1452,7 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
                 slug = "bridge_covered_timber"
                 span_z = 0.45
                 special_span_x.append(sx)
-            sc_x = (span_len / 16.0) if slug == "bridge_truss_steel" else 1.0
+            sc_x = (span_len / 16.0) if slug == "bridge_truss_steel" else (1.045 if abs(curve_r) >= 1.0 else 1.0)
             harm = "viaduct" if slug == "viaduct_arch_span" else "village"
             instantiate_prototype(
                 get_proto(slug, harm),
@@ -1443,6 +1515,7 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
             water_z,
             int(spec["seed"]),
             terrain_mat,
+            track_yaw_fn=track_yaw,
         )
     if has_right_tun:
         tx_r = bridge_half + 1.5
@@ -1462,6 +1535,7 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
             water_z,
             int(spec["seed"]) + 19,
             terrain_mat,
+            track_yaw_fn=track_yaw,
         )
     if stage_layout in ("ground_level_meadow_valley", "desert_mesa_corridor", "river_delta_flatland", "village_station_crossing"):
         sem_proto = get_proto("signal_semaphore", "village")
@@ -1512,7 +1586,111 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
 
     # 4. Place Data-Driven World Landmarks, Stations, Watercraft, Crossing Gates & Regional Flora
     rng = random.Random(int(spec["seed"]) + 2026)
+    tv = spec.get("terrain_variation") or {}
+    fg_flora_mode = int(tv.get("foreground_flora_cluster", 0))
+    sec_cluster_mode = int(tv.get("secondary_cluster_mode", 0))
     landmark_pts: list[tuple[float, float, float]] = []
+    bbox_cache: dict[str, tuple[float, float, float, float, float, float]] = {}
+
+    def _get_proto_bbox(slug: str, harm: str) -> tuple[float, float, float, float, float, float]:
+        if slug in bbox_cache:
+            return bbox_cache[slug]
+        objs = get_proto(slug, harm)
+        xs, ys, zs = [], [], []
+        for o in objs:
+            if o.type == "MESH" and o.data and len(o.data.vertices) > 0:
+                mat_l = o.matrix_local
+                p = o.parent
+                while p is not None and p in objs:
+                    mat_l = p.matrix_local @ mat_l
+                    p = p.parent
+                step = 1 if len(o.data.vertices) <= 4096 else max(1, len(o.data.vertices) // 2048)
+                for vi in range(0, len(o.data.vertices), step):
+                    wc = mat_l @ o.data.vertices[vi].co
+                    xs.append(wc.x)
+                    ys.append(wc.y)
+                    zs.append(wc.z)
+        if xs:
+            bb = (min(xs), max(xs), min(ys), max(ys), min(zs), max(zs))
+        else:
+            bb = (-4.0, 4.0, -4.0, 4.0, 0.0, 6.0)
+        bbox_cache[slug] = bb
+        return bb
+
+    def _eval_rotated_corners(
+        px: float,
+        py: float,
+        yaw: float,
+        sc: float,
+        bb: tuple[float, float, float, float, float, float],
+    ) -> tuple[float, float, float, float, tuple[float, float]]:
+        x0, x1, y0, y1, _, _ = bb
+        xm = 0.5 * (x0 + x1)
+        ym = 0.5 * (y0 + y1)
+        ca, sa = math.cos(yaw), math.sin(yaw)
+        zc = sample_z(px, py)
+        c_zs: list[float] = []
+        min_cz = 1e9
+        low_xy = (px, py)
+        pts_local = (
+            (x0 * sc, y0 * sc),
+            (x0 * sc, y1 * sc),
+            (x1 * sc, y0 * sc),
+            (x1 * sc, y1 * sc),
+            (xm * sc, y0 * sc),
+            (xm * sc, y1 * sc),
+            (x0 * sc, ym * sc),
+            (x1 * sc, ym * sc),
+        )
+        for ux, uy in pts_local:
+            wx = px + ca * ux - sa * uy
+            wy = py + sa * ux + ca * uy
+            cz = sample_z(wx, wy)
+            c_zs.append(cz)
+            if cz < min_cz:
+                min_cz = cz
+                low_xy = (wx, wy)
+        max_cz = max(c_zs) if c_zs else zc
+        drop = max(zc, max_cz) - min_cz
+        return zc, min_cz, max_cz, drop, low_xy
+
+    def _build_retaining_plinth(
+        name: str,
+        px: float,
+        py: float,
+        yaw: float,
+        sc: float,
+        bb: tuple[float, float, float, float, float, float],
+        top_z: float,
+        bot_z: float,
+    ):
+        if top_z - bot_z < 0.25:
+            return
+        x0, x1, y0, y1, _, _ = bb
+        tx0, tx1 = x0 * sc * 0.96, x1 * sc * 0.96
+        ty0, ty1 = y0 * sc * 0.96, y1 * sc * 0.96
+        bx0, bx1 = x0 * sc * 1.03, x1 * sc * 1.03
+        by0, by1 = y0 * sc * 1.03, y1 * sc * 1.03
+        ca, sa = math.cos(yaw), math.sin(yaw)
+
+        def _wpt(lx_p: float, ly_p: float, lz_p: float) -> tuple[float, float, float]:
+            return (px + ca * lx_p - sa * ly_p, py + sa * lx_p + ca * ly_p, lz_p)
+
+        bm = bmesh.new()
+        b_v = [bm.verts.new(_wpt(ux, uy, bot_z)) for ux, uy in ((bx0, by0), (bx1, by0), (bx1, by1), (bx0, by1))]
+        t_v = [bm.verts.new(_wpt(ux, uy, top_z)) for ux, uy in ((tx0, ty0), (tx1, ty0), (tx1, ty1), (tx0, ty1))]
+        for k in range(4):
+            nk = (k + 1) % 4
+            bm.faces.new((b_v[k], b_v[nk], t_v[nk], t_v[k]))
+        bm.faces.new(t_v)
+        bm.faces.new(list(reversed(b_v)))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        mesh = bpy.data.meshes.new(f"{name}_Mesh")
+        bm.to_mesh(mesh)
+        bm.free()
+        obj = bpy.data.objects.new(name, mesh)
+        env_col.objects.link(obj)
+        obj.data.materials.append(cap_mat)
 
     def place_landmark(slug: str, harm: str, x: float, y: float, scale: float = 1.0, yaw: float = 0.0, z_ovr: float | None = None, prefix: str = "LM"):
         z = z_ovr if z_ovr is not None else (sample_z(x, y) - 0.18)
@@ -1524,11 +1702,88 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
             scale=(scale, scale, scale),
             prefix=prefix,
         )
-        protect_r = max(7.5 * scale, 18.0 * scale if scale >= 1.8 else 7.5 * scale)
+        bb = _get_proto_bbox(slug, harm)
+        fp_rad = 0.5 * math.hypot((bb[1] - bb[0]) * scale, (bb[3] - bb[2]) * scale)
+        protect_r = max(7.5 * scale, fp_rad + 2.5, 18.0 * scale if scale >= 1.8 else 7.5 * scale)
         landmark_pts.append((x, y, protect_r))
 
     def _near_landmark(x: float, y: float) -> bool:
         return any(math.hypot(x - lx, y - ly) < lr for lx, ly, lr in landmark_pts)
+
+    def _place_slope_grounded_landmark(
+        slug: str,
+        harm: str,
+        lx: float,
+        ly: float,
+        sc: float,
+        yaw: float,
+        z_off: float,
+        prefix: str,
+    ):
+        bb = _get_proto_bbox(slug, harm)
+        fp_span = max((bb[1] - bb[0]) * sc, (bb[3] - bb[2]) * sc)
+        existing_skirt = max(0.0, -bb[4] * sc)
+        building_h = max(3.0, (bb[5] - bb[4]) * sc)
+        zc, min_cz, _, drop, low_xy = _eval_rotated_corners(lx, ly, yaw, sc, bb)
+
+        # Wide-footprint cliff landmarks: evaluate yaw-rotated 4-corner drop; if > 18m, shift horizontally up to 18m away from cliff drop
+        if fp_span >= 6.0 and drop > 18.0:
+            rx_here = river_center_x(ly, int(spec["seed"])) * mirror_x
+            away_x = -1.0 if lx < rx_here else 1.0
+            e_grad = 3.0
+            gx = (sample_z(lx + e_grad, ly) - sample_z(lx - e_grad, ly)) / (2.0 * e_grad)
+            gy = (sample_z(lx, ly + e_grad) - sample_z(lx, ly - e_grad)) / (2.0 * e_grad)
+            ax = lx - low_xy[0]
+            ay = ly - low_xy[1]
+            dirs: list[tuple[float, float]] = [(away_x, 0.0), (away_x * 0.78, 0.62)]
+            for dx_r, dy_r in ((gx, gy), (ax, ay), (away_x + gx * 1.4, gy)):
+                nrm = math.hypot(dx_r, dy_r)
+                if nrm > 1e-4:
+                    dirs.append((dx_r / nrm, dy_r / nrm))
+
+            best_score = drop
+            best_pos = (lx, ly)
+            for dx_u, dy_u in dirs:
+                for dist in (2.0, 4.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0):
+                    cx = lx + dx_u * dist
+                    cy = ly + dy_u * dist
+                    if abs(cx) > 132.0 or cy < -38.0 or cy > y_max_terr - 12.0:
+                        continue
+                    if abs(cy - track_y(cx)) < 10.5:
+                        continue
+                    c_zc, _, _, c_drop, _ = _eval_rotated_corners(cx, cy, yaw, sc, bb)
+                    if c_zc < water_z + 1.0:
+                        continue
+                    if _in_camera_train_corridor(cx, cy, c_zc, building_h * 0.65):
+                        continue
+                    score = c_drop + 0.05 * dist
+                    if score < best_score:
+                        best_score = score
+                        best_pos = (cx, cy)
+            lx, ly = best_pos
+            zc, min_cz, _, drop, _ = _eval_rotated_corners(lx, ly, yaw, sc, bb)
+
+        # Slope-aware foundation sink so uphill & downhill corners embed cleanly without burying the structure
+        center_overhang = max(0.0, (zc + z_off) - (min_cz + existing_skirt))
+        sink = min(max(center_overhang * 0.70, 0.22 * max(0.0, drop - 1.5)), max(1.8, 0.36 * building_h)) if drop > 1.5 else 0.0
+        lz = zc + z_off - sink
+
+        place_landmark(slug, harm, lx, ly, scale=sc, yaw=yaw, z_ovr=lz, prefix=prefix)
+
+        # Guarantee zero air gap on extreme cliff drops via masonry retaining plinth under rotated footprint
+        if fp_span >= 5.0 and slug not in ("landmark_torii_gate", "landmark_waterfall_cascade"):
+            base_z = lz + min(0.0, bb[4] * sc)
+            if base_z > (min_cz - 0.35):
+                _build_retaining_plinth(
+                    f"{prefix}_Plinth",
+                    lx,
+                    ly,
+                    yaw,
+                    sc,
+                    bb,
+                    top_z=lz + max(0.45, existing_skirt * 0.22),
+                    bot_z=min_cz - 3.8,
+                )
 
     # Data-driven sub-location landmarks from world_atlas.py with subtle per-scene seeded jitter & mirroring
     for lm_idx, lm in enumerate(sub_loc.get("landmarks", [])):
@@ -1548,28 +1803,20 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
         ly = base_y + jy
         sc = float(lm.get("scale", 1.0)) * rng.uniform(0.95, 1.05)
         yaw = float(lm.get("yaw", 0.0)) * mirror_x + rng.uniform(-0.07, 0.07)
+        lm_prefix = lm.get("prefix", f"LM_{lm_idx:02d}")
 
         if anchor == "water":
             lz = water_z + z_off
+            place_landmark(slug, harm, lx, ly, scale=sc, yaw=yaw, z_ovr=lz, prefix=lm_prefix)
         elif anchor == "horizon_ground":
             ly_clamped = min(y_max_terr - 6.0, ly)
             lz = sample_z(lx, ly_clamped) + z_off
+            place_landmark(slug, harm, lx, ly, scale=sc, yaw=yaw, z_ovr=lz, prefix=lm_prefix)
         else:
-            # Keep foreground non-water landmarks clear of track corridor
+            # Keep foreground non-water landmarks clear of track corridor and firmly grounded on steep slopes
             if abs(ly - track_y(lx)) < 8.5 and ly < 120.0:
                 ly = track_y(lx) + (11.0 if ly >= track_y(lx) else -11.0)
-            lz = sample_z(lx, ly) + z_off
-
-        place_landmark(
-            slug,
-            harm,
-            lx,
-            ly,
-            scale=sc,
-            yaw=yaw,
-            z_ovr=lz,
-            prefix=lm.get("prefix", f"LM_{lm_idx:02d}"),
-        )
+            _place_slope_grounded_landmark(slug, harm, lx, ly, sc, yaw, z_off, lm_prefix)
 
     # Keep lush hero Sakura accent cluster specifically along Fuji/Kyoto pond vistas
     if region_id == "japan_fuji_sakura" and stage_layout in ("ground_level_meadow_valley", "river_delta_flatland", "village_station_crossing"):
@@ -1591,9 +1838,9 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
                     prefix=f"HeroSakura_{idx}",
                 )
 
-    # Regional passenger station building + masonry platform apron
+    # Regional passenger station building + masonry platform apron (with safe GLB fallback)
     if sub_loc.get("has_station") or topo.get("has_station") or stage_layout == "village_station_crossing":
-        st_slug = region_profile.get("station_slug", "station_alpine_halt")
+        st_slug = _resolve_glb_slug(region_profile.get("station_slug", "station_alpine_halt"), "station_alpine_halt")
         st_harm = "desert_station" if st_slug == "prop_desert_station_arch" else "village"
         st_x = 4.0 * mirror_x
         st_y = track_y(st_x) + 5.8
@@ -1690,6 +1937,82 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
         dz_dy = (sample_z(x, y + e) - sample_z(x, y - e)) / (2.0 * e)
         return 1.0 / math.sqrt(dz_dx * dz_dx + dz_dy * dz_dy + 1.0)
 
+    andes_canopy = _resolve_glb_slug("tree_andes_cloud_canopy", "tree_pine_scots")
+    andes_canopy_h = "world_flora" if _glb_exists("tree_andes_cloud_canopy") else "flora_spruce"
+    andes_poly = _resolve_glb_slug("tree_andes_polylepis", "tree_spruce_full")
+    andes_poly_h = "world_flora" if _glb_exists("tree_andes_polylepis") else "flora_spruce"
+
+    def _pick_region_flora(z_val: float, y_val: float) -> tuple[str, str | None, float]:
+        r = rng.random()
+        if region_id == "japan_fuji_sakura":
+            if r < 0.45:
+                return "tree_sakura_blossom", "flora_sakura", rng.uniform(0.68, 1.12)
+            if r < 0.62:
+                return "tree_bamboo_grove", "world_flora", rng.uniform(0.62, 1.05)
+            if r < 0.84:
+                return "tree_pine_scots", "flora_spruce", rng.uniform(0.45, 0.78)
+            return "tree_larch_golden", "flora_larch_gold", rng.uniform(0.42, 0.72)
+        if region_id == "vietnam_haivan_terrace":
+            if r < 0.44:
+                return "tree_bamboo_grove", "world_flora", rng.uniform(0.70, 1.18)
+            if r < 0.76:
+                return "tree_tropical_palm", "world_flora", rng.uniform(0.82, 1.25)
+            return "tree_pine_scots", "flora_spruce", rng.uniform(0.48, 0.80)
+        if region_id == "usa_grand_canyon":
+            if r < 0.72:
+                return "tree_saguaro_cactus", "world_flora", rng.uniform(0.75, 1.32)
+            return "bush_juniper_cluster", "flora_spruce", rng.uniform(0.65, 1.15)
+        if region_id == "egypt_sahara_oasis":
+            return "tree_tropical_palm", "world_flora", rng.uniform(0.85, 1.35)
+        if region_id in ("italy_amalfi_tuscany", "greece_santorini_aegean"):
+            if r < 0.68:
+                return "tree_mediterranean_cypress", "world_flora", rng.uniform(0.82, 1.38)
+            if r < 0.82:
+                return "tree_tropical_palm", "world_flora", rng.uniform(0.72, 1.08)
+            return "bush_juniper_cluster", "flora_spruce", rng.uniform(0.62, 1.05)
+        if region_id == "china_guilin_karst":
+            if r < 0.48:
+                return "tree_bamboo_grove", "world_flora", rng.uniform(0.72, 1.20)
+            if r < 0.88:
+                return "tree_pine_scots", "flora_spruce", rng.uniform(0.44, 0.78)
+            return "bush_juniper_cluster", "flora_spruce", rng.uniform(0.65, 1.10)
+        if region_id == "siberia_aurora_birch":
+            if r < 0.52:
+                return "tree_birch_silver", "world_flora", rng.uniform(0.80, 1.28)
+            return "tree_spruce_snowy", None, rng.uniform(0.44, 0.78)
+        if region_id == "norway_flam_fjord":
+            if r < 0.25:
+                return "tree_birch_silver", "world_flora", rng.uniform(0.78, 1.18)
+            if r < 0.50:
+                return "tree_spruce_snowy", None, rng.uniform(0.42, 0.75)
+            return ("tree_spruce_tall" if r < 0.75 else "tree_pine_scots"), "flora_spruce", rng.uniform(0.42, 0.78)
+        if region_id == "peru_andes_machupicchu":
+            if r < 0.44:
+                s_c = rng.uniform(0.76, 1.18) if _glb_exists("tree_andes_cloud_canopy") else rng.uniform(0.50, 0.86)
+                return andes_canopy, andes_canopy_h, s_c
+            if r < 0.74:
+                s_p = rng.uniform(0.72, 1.14) if _glb_exists("tree_andes_polylepis") else rng.uniform(0.46, 0.82)
+                return andes_poly, andes_poly_h, s_p
+            if r < 0.88:
+                return "tree_bamboo_grove", "world_flora", rng.uniform(0.64, 1.06)
+            return "bush_juniper_cluster", "flora_spruce", rng.uniform(0.65, 1.15)
+
+        is_snow = (z_val > snowline_z - 3.5) or (snowline_z <= 18.0 and rng.random() < 0.85)
+        if is_snow:
+            t_slug, h_kind = "tree_spruce_snowy", None
+        elif is_autumn and r < 0.38:
+            t_slug, h_kind = "tree_larch_golden", "flora_larch_gold"
+        elif r < 0.16:
+            t_slug, h_kind = "tree_larch_green", "flora_spruce"
+        elif r < 0.50:
+            t_slug, h_kind = "tree_spruce_tall", "flora_spruce"
+        elif r < 0.80:
+            t_slug, h_kind = "tree_spruce_full", "flora_spruce"
+        else:
+            t_slug, h_kind = "tree_spruce_young", "flora_spruce"
+        s_a = rng.uniform(0.38, 0.58) if y_val < 4.5 else rng.uniform(0.40, 0.82)
+        return t_slug, h_kind, s_a
+
     # Scatter authentic region-specific flora & trees scaled by sub-location density
     base_flora_target = {
         "egypt_sahara_oasis": 140,
@@ -1747,72 +2070,7 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
         if _in_camera_train_corridor(x, y, z, prop_h=9.0):
             continue
 
-        r = rng.random()
-        if region_id == "japan_fuji_sakura":
-            if r < 0.45:
-                t_slug, h_kind, s = "tree_sakura_blossom", "flora_sakura", rng.uniform(0.68, 1.12)
-            elif r < 0.62:
-                t_slug, h_kind, s = "tree_bamboo_grove", "world_flora", rng.uniform(0.62, 1.05)
-            elif r < 0.84:
-                t_slug, h_kind, s = "tree_pine_scots", "flora_spruce", rng.uniform(0.45, 0.78)
-            else:
-                t_slug, h_kind, s = "tree_larch_golden", "flora_larch_gold", rng.uniform(0.42, 0.72)
-        elif region_id == "vietnam_haivan_terrace":
-            if r < 0.44:
-                t_slug, h_kind, s = "tree_bamboo_grove", "world_flora", rng.uniform(0.70, 1.18)
-            elif r < 0.76:
-                t_slug, h_kind, s = "tree_tropical_palm", "world_flora", rng.uniform(0.82, 1.25)
-            else:
-                t_slug, h_kind, s = "tree_pine_scots", "flora_spruce", rng.uniform(0.48, 0.80)
-        elif region_id == "usa_grand_canyon":
-            if r < 0.72:
-                t_slug, h_kind, s = "tree_saguaro_cactus", "world_flora", rng.uniform(0.75, 1.32)
-            else:
-                t_slug, h_kind, s = "bush_juniper_cluster", "flora_spruce", rng.uniform(0.65, 1.15)
-        elif region_id == "egypt_sahara_oasis":
-            t_slug, h_kind, s = "tree_tropical_palm", "world_flora", rng.uniform(0.85, 1.35)
-        elif region_id in ("italy_amalfi_tuscany", "greece_santorini_aegean"):
-            if r < 0.68:
-                t_slug, h_kind, s = "tree_mediterranean_cypress", "world_flora", rng.uniform(0.82, 1.38)
-            elif r < 0.82:
-                t_slug, h_kind, s = "tree_tropical_palm", "world_flora", rng.uniform(0.72, 1.08)
-            else:
-                t_slug, h_kind, s = "bush_juniper_cluster", "flora_spruce", rng.uniform(0.62, 1.05)
-        elif region_id == "china_guilin_karst":
-            if r < 0.48:
-                t_slug, h_kind, s = "tree_bamboo_grove", "world_flora", rng.uniform(0.72, 1.20)
-            elif r < 0.88:
-                t_slug, h_kind, s = "tree_pine_scots", "flora_spruce", rng.uniform(0.44, 0.78)
-            else:
-                t_slug, h_kind, s = "bush_juniper_cluster", "flora_spruce", rng.uniform(0.65, 1.10)
-        elif region_id == "siberia_aurora_birch":
-            if r < 0.52:
-                t_slug, h_kind, s = "tree_birch_silver", "world_flora", rng.uniform(0.80, 1.28)
-            else:
-                t_slug, h_kind, s = "tree_spruce_snowy", None, rng.uniform(0.44, 0.78)
-        elif region_id == "norway_flam_fjord":
-            if r < 0.25:
-                t_slug, h_kind, s = "tree_birch_silver", "world_flora", rng.uniform(0.78, 1.18)
-            elif r < 0.50:
-                t_slug, h_kind, s = "tree_spruce_snowy", None, rng.uniform(0.42, 0.75)
-            else:
-                t_slug, h_kind, s = ("tree_spruce_tall" if r < 0.75 else "tree_pine_scots"), "flora_spruce", rng.uniform(0.42, 0.78)
-        else:
-            is_snow = (z > snowline_z - 3.5) or (snowline_z <= 18.0 and rng.random() < 0.85)
-            if is_snow:
-                t_slug, h_kind = "tree_spruce_snowy", None
-            elif is_autumn and r < 0.38:
-                t_slug, h_kind = "tree_larch_golden", "flora_larch_gold"
-            elif r < 0.16:
-                t_slug, h_kind = "tree_larch_green", "flora_spruce"
-            elif r < 0.50:
-                t_slug, h_kind = "tree_spruce_tall", "flora_spruce"
-            elif r < 0.80:
-                t_slug, h_kind = "tree_spruce_full", "flora_spruce"
-            else:
-                t_slug, h_kind = "tree_spruce_young", "flora_spruce"
-            s = rng.uniform(0.38, 0.58) if y < 4.5 else rng.uniform(0.40, 0.82)
-
+        t_slug, h_kind, s = _pick_region_flora(z, y)
         instantiate_prototype(
             get_proto(t_slug, h_kind),
             env_col,
@@ -1822,6 +2080,34 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
             prefix=f"Tree_{placed_trees:04d}",
         )
         placed_trees += 1
+
+    # Foreground framing flora clusters (adds compositional variety without encroaching on train sightline)
+    if fg_flora_mode > 0 and region_id != "egypt_sahara_oasis" and spec.get("index", 0) != 1:
+        fg_placed = 0
+        side_choices = [-1.0] if fg_flora_mode == 1 else ([1.0] if fg_flora_mode == 2 else [-1.0, 1.0])
+        for _ in range(90):
+            if fg_placed >= 6:
+                break
+            fg_side = side_choices[fg_placed % len(side_choices)] * mirror_x
+            fx = fg_side * rng.uniform(26.0, 56.0)
+            fy = rng.uniform(-34.0, -10.0)
+            fz = sample_z(fx, fy)
+            if fz < water_z + 1.0 or fz > snowline_z + 2.0 or _normal_z(fx, fy) < 0.65:
+                continue
+            if abs(fy - track_y(fx)) < 9.0 or _near_landmark(fx, fy):
+                continue
+            if math.hypot(fx - c0_loc[0], fy - c0_loc[1]) < 15.0 or _in_camera_train_corridor(fx, fy, fz, prop_h=9.5):
+                continue
+            f_slug, f_kind, f_sc = _pick_region_flora(fz, fy)
+            instantiate_prototype(
+                get_proto(f_slug, f_kind),
+                env_col,
+                location=(fx, fy, fz - 0.35),
+                yaw_rad=rng.uniform(0.0, math.tau),
+                scale=(f_sc * 0.92, f_sc * 0.92, f_sc * 0.95),
+                prefix=f"FgFrameFlora_{fg_placed:02d}",
+            )
+            fg_placed += 1
 
     # Scatter low meadow shrubs/tufts
     if region_id not in ("egypt_sahara_oasis",):
@@ -1847,7 +2133,7 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
             )
             bushes_placed += 1
 
-    # Mid-distance mountain trees (for alpine/highland/fuji/vietnam peaks)
+    # Mid-distance mountain trees (region-aware native canopy for Andes, Fuji, Vietnam & Alpine peaks)
     if mid_z_fn is not None and region_id in (
         "swiss_alps_landwasser", "scotland_glenfinnan", "japan_fuji_sakura", "vietnam_haivan_terrace", "peru_andes_machupicchu"
     ):
@@ -1870,9 +2156,17 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
             if nz_mid < 0.52:
                 continue
             ms = rng.uniform(0.65, 1.15)
-            m_slug = "tree_spruce_tall" if (mid_trees % 2 == 0) else "tree_spruce_full"
+            if region_id == "peru_andes_machupicchu":
+                m_slug = andes_canopy if (mid_trees % 2 == 0) else andes_poly
+                m_kind = andes_canopy_h if (mid_trees % 2 == 0) else andes_poly_h
+            elif region_id == "japan_fuji_sakura":
+                m_slug, m_kind = ("tree_pine_scots", "flora_spruce") if (mid_trees % 3 != 0) else ("tree_sakura_blossom", "flora_sakura")
+            elif region_id == "vietnam_haivan_terrace":
+                m_slug, m_kind = ("tree_bamboo_grove", "world_flora") if (mid_trees % 2 == 0) else ("tree_pine_scots", "flora_spruce")
+            else:
+                m_slug, m_kind = ("tree_spruce_tall" if (mid_trees % 2 == 0) else "tree_spruce_full"), "flora_spruce"
             instantiate_prototype(
-                get_proto(m_slug, "flora_spruce"),
+                get_proto(m_slug, m_kind),
                 env_col,
                 location=(mx_p, my_p, max(mz_p, terrain_z) - 0.25),
                 yaw_rad=rng.uniform(0.0, math.tau),
@@ -1896,16 +2190,16 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
             y = rng.uniform(14.0, 150.0)
         z = sample_z(x, y)
         nz = _normal_z(x, y)
-        if 0.35 <= nz < 0.78 and z > water_z + 2.5 and abs(y - track_y(x)) > 11.0 and not _near_landmark(x, y):
+        if 0.50 <= nz < 0.78 and z > water_z + 2.5 and abs(y - track_y(x)) > 11.0 and not _near_landmark(x, y):
             if _in_camera_train_corridor(x, y, z, prop_h=4.0):
                 continue
             r_slug = "rock_talus_scree" if is_arid_strata else ("rock_cliff_outcrop" if rng.random() < 0.55 else "rock_talus_scree")
             s = rng.uniform(0.55, 1.25)
-            sz_scale = s * (rng.uniform(0.38, 0.58) if is_arid_strata else rng.uniform(0.75, 1.15))
+            sz_scale = s * (rng.uniform(0.38, 0.58) if is_arid_strata else rng.uniform(0.62, 0.92))
             instantiate_prototype(
                 get_proto(r_slug, "rock"),
                 env_col,
-                location=(x, y, z - 0.45),
+                location=(x, y, z - 0.85 * s),
                 yaw_rad=rng.uniform(0.0, math.tau),
                 scale=(s, s, sz_scale),
                 prefix=f"CliffRock_{rocks_placed:03d}",
@@ -1961,18 +2255,67 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
             chalet_pts.append((x, y))
             chalets_placed += 1
 
-    # 5. Assemble Articulated Heritage Steam Consist with Regional Livery (8 Iconic Rail Liveries!)
+    # Regional secondary house/outpost clusters (adds variety between scenes of same sub-location)
+    sec_props = [p for p in (region_profile.get("secondary_props") or []) if _glb_exists(p)]
+    if sec_cluster_mode > 0 and spec.get("index", 0) != 1 and sec_props:
+        sec_target = 1 if sec_cluster_mode in (1, 2) else 2
+        sec_placed = 0
+        for _ in range(180):
+            if sec_placed >= sec_target:
+                break
+            if sec_cluster_mode == 1:
+                sx = rng.uniform(-76.0, -34.0) * mirror_x
+                sy = rng.uniform(36.0, 92.0)
+            elif sec_cluster_mode == 2:
+                sx = rng.uniform(34.0, 76.0) * mirror_x
+                sy = rng.uniform(36.0, 92.0)
+            else:
+                sx = rng.uniform(-68.0, 68.0)
+                sy = rng.uniform(68.0, 122.0)
+            if abs(sx) < 24.0 or abs(sy - track_y(sx)) < 16.0 or _near_landmark(sx, sy):
+                continue
+            sz = sample_z(sx, sy)
+            if sz < water_z + 2.8 or sz > snowline_z - 2.0 or _normal_z(sx, sy) < 0.78:
+                continue
+            if math.hypot(sx - c0_loc[0], sy - c0_loc[1]) < 22.0 or _in_camera_train_corridor(sx, sy, sz, prop_h=8.5):
+                continue
+            p_slug = sec_props[(sec_placed + sec_cluster_mode) % len(sec_props)]
+            p_harm = "village" if p_slug.startswith(("chalet_", "hut_")) else "world_landmark"
+            p_scale = rng.uniform(0.84, 1.02) if p_slug.startswith("landmark_") else rng.uniform(0.86, 1.05)
+            p_yaw = rng.uniform(-0.35, 0.35)
+            _place_slope_grounded_landmark(p_slug, p_harm, sx, sy, p_scale, p_yaw, -0.22, f"SecCluster_{sec_placed:02d}")
+            sec_placed += 1
+
+    # 5. Assemble Dynamic Multi-Consist Train (RhB Steam / Crocodile Electric + Heritage/Panorama Coaches + 8 Liveries)
     train_livery = spec["consist"].get("livery", "swiss_crimson")
     train_scale = 0.86
-    roster = [
-        ("loco_steam_rhb", 9.7 * train_scale, 0.62 * train_scale),
-        ("tender_coal_rhb", 5.9 * train_scale, 0.42 * train_scale),
-        *[(c, 10.5 * train_scale, 0.42 * train_scale) for c in spec["consist"]["coaches"]],
+    VEHICLE_LENGTHS = {
+        "loco_steam_rhb": 9.7,
+        "shard_02_crocodile_ce68_loco": 15.8,
+        "tender_coal_rhb": 5.9,
+        "shard_01_glacier_dome_coach": 15.0,
+    }
+    loco_req = spec["consist"].get("locomotive", "loco_steam_rhb")
+    loco_slug = _resolve_glb_slug(loco_req, "loco_steam_rhb")
+    is_electric = "crocodile" in loco_slug
+    tender_req = spec["consist"].get("tender", "tender_coal_rhb")
+    if is_electric:
+        tender_slug = None
+    else:
+        tender_slug = _resolve_glb_slug(tender_req or "tender_coal_rhb", "tender_coal_rhb")
+
+    roster: list[tuple[str, float, float, int]] = [
+        (loco_slug, VEHICLE_LENGTHS.get(loco_slug, 9.7) * train_scale, 0.62 * train_scale, 0),
     ]
+    if tender_slug:
+        roster.append((tender_slug, VEHICLE_LENGTHS.get(tender_slug, 5.9) * train_scale, 0.42 * train_scale, 1))
+    for ci, c in enumerate(spec["consist"]["coaches"]):
+        c_slug = _resolve_glb_slug(c, "coach_teal_panorama")
+        roster.append((c_slug, VEHICLE_LENGTHS.get(c_slug, 10.5) * train_scale, 0.42 * train_scale, 2 + ci))
 
     vehicle_entries = []
     offset_acc = 0.0
-    for v_idx, (v_slug, v_len, w_rad) in enumerate(roster):
+    for v_idx, (v_slug, v_len, w_rad, shader_v_idx) in enumerate(roster):
         if v_idx > 0:
             offset_acc += 0.5 * roster[v_idx - 1][1] + 0.5 * v_len + 0.32
         v_objs = import_glb_prototype(
@@ -1983,7 +2326,7 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
             join_static=False,
             region_id=region_id,
             train_livery=train_livery,
-            vehicle_index=v_idx,
+            vehicle_index=shader_v_idx,
         )
         v_root = bpy.data.objects.new(f"Vehicle_{v_idx:02d}_{v_slug}", None)
         v_root.scale = (train_scale, train_scale, train_scale)
@@ -2052,6 +2395,7 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
         "track_yaw": track_yaw,
         "vehicles": vehicle_entries,
         "consist_len": offset_acc,
+        "is_electric": is_electric,
         "steam_puffs": steam_puffs,
         "water_mat": water_mat,
         "camera": cam_obj,
@@ -2102,7 +2446,12 @@ def set_world_state_at_time(ctx: dict, t_sec: float, duration_sec: float, lock_c
     puff_dt = 0.052
     n_puffs = len(ctx["steam_puffs"])
     cycle = n_puffs * puff_dt
+    is_electric = bool(ctx.get("is_electric", False))
     for idx, p_obj in enumerate(ctx["steam_puffs"]):
+        if is_electric:
+            p_obj.hide_render = True
+            p_obj.scale = (0.001, 0.001, 0.001)
+            continue
         k = math.floor((t_sec - idx * puff_dt) / cycle)
         t_emit = k * cycle + idx * puff_dt
         age = t_sec - t_emit
