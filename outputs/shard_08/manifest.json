@@ -1,0 +1,37 @@
+{
+  "shard_id": 8,
+  "shard_key": "shard_08",
+  "region_id": "scotland_glenfinnan",
+  "region_title": "Scotland: Glenfinnan Viaduct & Highlands",
+  "status": "completed",
+  "completed_at_utc": "2026-12-16T09:25:41Z",
+  "worker_host": "devbox",
+  "renderer": "Official Blender 4.2 LTS Cycles Oil-Painting (Anisotropic Kuwahara + Canvas Impasto + AgX + OIDN)",
+  "expansion_model": {
+    "shard_num": 8,
+    "slug": "snow_avalanche_gallery",
+    "title": "Reinforced Stone & Timber Avalanche Track Gallery",
+    "expected_glb": "models/glb/shard_08_snow_avalanche_gallery.glb",
+    "expected_blend": "models/blend/shard_08_snow_avalanche_gallery.blend"
+  },
+  "scenes_raytraced": 50,
+  "contact_sheet": "outputs/shard_08/shard_08_cycles_contact_sheet_50_scenes.jpg",
+  "hero_video_mp4": "outputs/shard_08/videos/scene_0351.mp4",
+  "qa_report": {
+    "shard_key": "shard_08",
+    "passed": true,
+    "keyframes_checked": 50,
+    "defective_keyframes": {},
+    "contact_sheet_issues": [],
+    "video_issues": [],
+    "video_meta": {
+      "duration_sec": 12.0,
+      "size_bytes": 10515358,
+      "codec": "h264",
+      "width": 1280,
+      "height": 720,
+      "fps": "30/1"
+    },
+    "expansion_glb_ok": true
+  }
+}
