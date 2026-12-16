@@ -1,0 +1,37 @@
+{
+  "shard_id": 13,
+  "shard_key": "shard_13",
+  "region_id": "italy_amalfi_tuscany",
+  "region_title": "Italy: Amalfi Coast & Tuscany Hills",
+  "status": "completed",
+  "completed_at_utc": "2026-12-16T10:24:35Z",
+  "worker_host": "devbox",
+  "renderer": "Official Blender 4.2 LTS Cycles Oil-Painting (Anisotropic Kuwahara + Canvas Impasto + AgX + OIDN)",
+  "expansion_model": {
+    "shard_num": 13,
+    "slug": "swiss_milk_tank_wagon",
+    "title": "Vintage Silver-Blue Swiss Alpine Dairy Tank Wagon",
+    "expected_glb": "models/glb/shard_13_swiss_milk_tank_wagon.glb",
+    "expected_blend": "models/blend/shard_13_swiss_milk_tank_wagon.blend"
+  },
+  "scenes_raytraced": 50,
+  "contact_sheet": "outputs/shard_13/shard_13_cycles_contact_sheet_50_scenes.jpg",
+  "hero_video_mp4": "outputs/shard_13/videos/scene_0601.mp4",
+  "qa_report": {
+    "shard_key": "shard_13",
+    "passed": true,
+    "keyframes_checked": 50,
+    "defective_keyframes": {},
+    "contact_sheet_issues": [],
+    "video_issues": [],
+    "video_meta": {
+      "duration_sec": 12.0,
+      "size_bytes": 15062893,
+      "codec": "h264",
+      "width": 1280,
+      "height": 720,
+      "fps": "30/1"
+    },
+    "expansion_glb_ok": true
+  }
+}
