@@ -425,9 +425,11 @@ def build_height_sampler(spec: dict, bridge_half: float, track_y_fn, water_z: fl
         # Topology B: Coastal Cliff Causeway (Vietnam Hai Van / Italy Amalfi / China Guilin / Egypt Red Sea)
         # ------------------------------------------------------------------
         if stage_layout == "coastal_cliff_causeway":
-            cove_recess = 10.0 * math.exp(-((x / (14.0 * 0.98)) ** 4))
+            arch_cnt = int(sub_loc.get("arch_count", spec["topology"]["arch_count"]))
+            cove_center_x = -0.5 * 14.0 if (arch_cnt % 2 == 1) else 0.0
+            cove_recess = 18.0 * math.exp(-(((x - cove_center_x) / (14.0 * 1.22)) ** 4))
             dy_sea = dy_track - cove_recess
-            sea_transition = min(1.0, max(0.0, (dy_sea + 3.2) / 5.2))
+            sea_transition = min(1.0, max(0.0, (dy_sea + 1.4) / 4.4))
             sea_s = sea_transition * sea_transition * (3.0 - 2.0 * sea_transition)
             sea_z = eff_water_z - 2.6 - max(0.0, -dy_sea - 4.0) * 0.10
             cliff_t = min(1.0, max(0.0, (dy_sea - 1.5) / 46.0))
@@ -446,21 +448,27 @@ def build_height_sampler(spec: dict, bridge_half: float, track_y_fn, water_z: fl
 
             z = sea_z * (1.0 - sea_s) + land_h * sea_s
             is_tun = (x < 0 and bool(sub_loc.get("left_tunnel"))) or (x > 0 and bool(sub_loc.get("right_tunnel")))
-            if is_tun and abs(x) > bridge_half - 1.5 and dy_track > -4.2:
-                into = min(1.0, max(0.0, (abs(x) - (bridge_half + 4.2)) / 14.0))
-                into_s = into * into * (3.0 - 2.0 * into)
-                headland_z = 9.5 + hills * 12.0 + into_s * 16.0
-                z = z * (1.0 - into_s * 0.92) + max(z, headland_z) * (into_s * 0.92)
-                if abs(x) <= bridge_half + 4.4 and abs(dy_track) < 4.5:
-                    bore_m = math.exp(-((dy_track / 3.2) ** 2)) * min(1.0, max(0.0, (abs(x) - (bridge_half - 1.5)) / 2.2))
-                    z = z * (1.0 - bore_m * 0.92) + (-0.08) * (bore_m * 0.92)
+            if is_tun and abs(x) > bridge_half - 1.8 and dy_track > -13.5:
+                cape_t = min(1.0, max(0.0, (dy_track + 13.5) / 8.0))
+                cape_s = cape_t * cape_t * (3.0 - 2.0 * cape_t)
+                lat_t = min(1.0, max(0.0, (abs(dy_track) - 2.5) / 1.8))
+                lat_s = lat_t * lat_t * (3.0 - 2.0 * lat_t)
+                flank_in = min(1.0, max(0.0, (abs(x) - (bridge_half - 0.8)) / 3.2))
+                bore_in = min(1.0, max(0.0, (abs(x) - (bridge_half + 9.2)) / 6.5))
+                into = bore_in * (1.0 - lat_s) + max(bore_in, flank_in) * lat_s
+                into_s = into * into * (3.0 - 2.0 * into) * cape_s
+                headland_z = 11.5 + hills * 12.0 + into_s * 16.0
+                z = z * (1.0 - into_s * 0.96) + max(z, headland_z) * (into_s * 0.96)
+                if abs(x) <= bridge_half + 9.4 and abs(dy_track) < 3.4:
+                    bore_m = math.exp(-((dy_track / 2.5) ** 2)) * min(1.0, max(0.0, (abs(x) - (bridge_half - 1.5)) / 2.0))
+                    z = z * (1.0 - bore_m * 0.99) + (-0.12) * (bore_m * 0.99)
             return z
 
         # ------------------------------------------------------------------
         # Topology C: Village Station Crossing & Harbor Promenade
         # ------------------------------------------------------------------
         if stage_layout == "village_station_crossing":
-            harbor_t = min(1.0, max(0.0, (dy_track + 4.4) / 5.0))
+            harbor_t = min(1.0, max(0.0, (dy_track + 1.8) / 4.5))
             harbor_s = harbor_t * harbor_t * (3.0 - 2.0 * harbor_t)
             sea_z = eff_water_z - 2.4
             back_t = min(1.0, max(0.0, (dy_track - 12.0) / 44.0))
@@ -477,14 +485,20 @@ def build_height_sampler(spec: dict, bridge_half: float, track_y_fn, water_z: fl
                 pyr_flat = min(1.0, max(0.0, (y - 135.0) / 36.0))
                 z = z * (1.0 - pyr_flat * 0.80) + (-2.05) * (pyr_flat * 0.80)
             is_tun = (x < 0 and bool(sub_loc.get("left_tunnel"))) or (x > 0 and bool(sub_loc.get("right_tunnel")))
-            if is_tun and abs(x) > bridge_half - 1.5 and dy_track > -4.2:
-                into = min(1.0, max(0.0, (abs(x) - (bridge_half + 4.2)) / 14.0))
-                into_s = into * into * (3.0 - 2.0 * into)
-                headland_z = 9.0 + hills * 11.0 + into_s * 14.0
-                z = z * (1.0 - into_s * 0.92) + max(z, headland_z) * (into_s * 0.92)
-                if abs(x) <= bridge_half + 4.4 and abs(dy_track) < 4.5:
-                    bore_m = math.exp(-((dy_track / 3.2) ** 2)) * min(1.0, max(0.0, (abs(x) - (bridge_half - 1.5)) / 2.2))
-                    z = z * (1.0 - bore_m * 0.92) + (-0.08) * (bore_m * 0.92)
+            if is_tun and abs(x) > bridge_half - 1.8 and dy_track > -13.5:
+                cape_t = min(1.0, max(0.0, (dy_track + 13.5) / 8.0))
+                cape_s = cape_t * cape_t * (3.0 - 2.0 * cape_t)
+                lat_t = min(1.0, max(0.0, (abs(dy_track) - 2.5) / 1.8))
+                lat_s = lat_t * lat_t * (3.0 - 2.0 * lat_t)
+                flank_in = min(1.0, max(0.0, (abs(x) - (bridge_half - 0.8)) / 3.2))
+                bore_in = min(1.0, max(0.0, (abs(x) - (bridge_half + 9.2)) / 6.5))
+                into = bore_in * (1.0 - lat_s) + max(bore_in, flank_in) * lat_s
+                into_s = into * into * (3.0 - 2.0 * into) * cape_s
+                headland_z = 11.0 + hills * 11.0 + into_s * 15.0
+                z = z * (1.0 - into_s * 0.96) + max(z, headland_z) * (into_s * 0.96)
+                if abs(x) <= bridge_half + 9.4 and abs(dy_track) < 3.4:
+                    bore_m = math.exp(-((dy_track / 2.5) ** 2)) * min(1.0, max(0.0, (abs(x) - (bridge_half - 1.5)) / 2.0))
+                    z = z * (1.0 - bore_m * 0.99) + (-0.12) * (bore_m * 0.99)
             return z
 
         # ------------------------------------------------------------------
@@ -545,17 +559,17 @@ def build_height_sampler(spec: dict, bridge_half: float, track_y_fn, water_z: fl
                 # Smooth bore opening (0 inside track bore |dy|<2.5, 1 outside portal masonry wings |dy|>4.4)
                 lat_t = min(1.0, max(0.0, (abs(dy_track) - 2.5) / 1.9))
                 lat_s = lat_t * lat_t * (3.0 - 2.0 * lat_t)
-                flank_in = min(1.0, max(0.0, (abs(x) - (bridge_half - 1.8)) / 5.8))
-                bore_in = min(1.0, max(0.0, (abs(x) - (bridge_half + 4.0)) / 8.5))
+                flank_in = min(1.0, max(0.0, (abs(x) - (bridge_half - 1.4)) / 4.2))
+                bore_in = min(1.0, max(0.0, (abs(x) - (bridge_half + 9.2)) / 6.5))
                 into = bore_in * (1.0 - lat_s) + max(bore_in, flank_in) * lat_s
                 into_s = into * into * (3.0 - 2.0 * into)
                 lat_cover = max(0.70, math.exp(-((dy_track / 22.0) ** 2))) if dy_track >= 0.0 else math.exp(-((dy_track / 8.5) ** 2))
                 cliff_z = 11.5 + hills * 14.0 + into_s * 16.0
-                w_cliff = into_s * lat_cover * 0.95
+                w_cliff = into_s * lat_cover * 0.96
                 z = z * (1.0 - w_cliff) + max(z, cliff_z) * w_cliff
-                if abs(dy_track) < 3.4 and abs(x) <= bridge_half + 4.2:
-                    mouth = math.exp(-((dy_track / 2.6) ** 2)) * min(1.0, max(0.0, (abs(x) - (bridge_half - 1.4)) / 2.2))
-                    z = z * (1.0 - mouth * 0.96) + (-0.06) * (mouth * 0.96)
+                if abs(dy_track) < 3.4 and abs(x) <= bridge_half + 9.4:
+                    mouth = math.exp(-((dy_track / 2.5) ** 2)) * min(1.0, max(0.0, (abs(x) - (bridge_half - 1.4)) / 2.0))
+                    z = z * (1.0 - mouth * 0.99) + (-0.10) * (mouth * 0.99)
             else:
                 z = z * (1.0 - corr * 0.94) + (-0.02) * (corr * 0.94)
 
@@ -1018,6 +1032,74 @@ def _build_river_pier_mesh(
     return obj
 
 
+def _build_tunnel_headland_cap(
+    name: str,
+    target_col: bpy.types.Collection,
+    sign_x: float,
+    bridge_half: float,
+    track_y_fn,
+    water_z: float,
+    seed: int,
+    material: bpy.types.Material,
+) -> bpy.types.Object:
+    """3D smooth rocky overburden arch burying the 10m tunnel barrel while keeping the horseshoe bore open."""
+    bm = bmesh.new()
+    n_u = 12
+    n_k = 13
+    inner_rings: list[list] = []
+    outer_rings: list[list] = []
+    bot_z = min(-2.2, water_z - 2.4)
+
+    for iu in range(n_u + 1):
+        u = iu / n_u
+        x = sign_x * (bridge_half + 1.95 + u * 12.6)
+        yc = track_y_fn(x)
+        gt = min(1.0, u / 0.22)
+        grow = gt * gt * (3.0 - 2.0 * gt)
+        dy_front = 4.20 + 6.6 * grow
+        dy_back = 4.20 + 8.5 * grow
+        z_crest = 6.50 + (7.8 + 4.8 * u) * grow
+
+        in_ring = [bm.verts.new((x, yc - 2.78, bot_z))]
+        out_ring = [bm.verts.new((x, yc - dy_front, bot_z))]
+        for ik in range(1, n_k - 1):
+            ang = math.pi * (ik - 1) / (n_k - 3)
+            ca, sa = math.cos(ang), math.sin(ang)
+            in_ring.append(bm.verts.new((x, yc - 2.78 * ca, 2.60 + 2.78 * sa)))
+            rad_y = dy_front if ca >= 0.0 else dy_back
+            yo = yc - rad_y * ca
+            crag_j = (fbm2(x * 0.085, yo * 0.085, seed + 733, 3) - 0.5) * 2.5 * grow
+            arch_lift = sa ** 0.56
+            zo = (bot_z + 0.8) * (1.0 - arch_lift) + (z_crest + crag_j) * arch_lift
+            out_ring.append(bm.verts.new((x, yo, max(zo, 2.60 + 2.95 * sa))))
+        in_ring.append(bm.verts.new((x, yc + 2.78, bot_z)))
+        out_ring.append(bm.verts.new((x, yc + dy_back, bot_z)))
+        inner_rings.append(in_ring)
+        outer_rings.append(out_ring)
+
+    for iu in range(n_u):
+        for ik in range(n_k - 1):
+            bm.faces.new((outer_rings[iu][ik], outer_rings[iu][ik + 1], outer_rings[iu + 1][ik + 1], outer_rings[iu + 1][ik]))
+            bm.faces.new((inner_rings[iu][ik], inner_rings[iu + 1][ik], inner_rings[iu + 1][ik + 1], inner_rings[iu][ik + 1]))
+        bm.faces.new((inner_rings[iu][0], outer_rings[iu][0], outer_rings[iu + 1][0], inner_rings[iu + 1][0]))
+        bm.faces.new((outer_rings[iu][-1], inner_rings[iu][-1], inner_rings[iu + 1][-1], outer_rings[iu + 1][-1]))
+
+    for ik in range(n_k - 1):
+        bm.faces.new((inner_rings[0][ik], inner_rings[0][ik + 1], outer_rings[0][ik + 1], outer_rings[0][ik]))
+        bm.faces.new((outer_rings[-1][ik], outer_rings[-1][ik + 1], inner_rings[-1][ik + 1], inner_rings[-1][ik]))
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for f in bm.faces:
+        f.smooth = True
+    mesh = bpy.data.meshes.new(f"{name}_Mesh")
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    target_col.objects.link(obj)
+    obj.data.materials.append(material)
+    return obj
+
+
 def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
     """Build complete Blender 4.2 LTS Cycles World-Tour scene from Core v4 catalog specification."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -1245,6 +1327,8 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
             )
             special_span_x.append(sx)
 
+        cove_x_min = (min(special_span_x) - span_len * 0.42) if special_span_x else 1e9
+        cove_x_max = (max(special_span_x) + span_len * 0.42) if special_span_x else -1e9
         _build_ribbon_mesh(
             "CoastalSeawallBastion",
             bridge_col,
@@ -1253,8 +1337,8 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
             track_y,
             [(-4.6, -15.5), (3.6, -15.5), (2.4, 0.00), (-2.4, 0.00)],
             cap_mat,
-            steps=84,
-            skip_fn=lambda cx: any(abs(cx - sx) < span_len * 0.46 for sx in special_span_x),
+            steps=220,
+            skip_fn=lambda cx: cove_x_min < cx < cove_x_max,
         )
         _build_ribbon_mesh(
             "ViaductDeckCap",
@@ -1350,6 +1434,16 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
             yaw_rad=track_yaw(tx_l) + math.pi,
             prefix="TunnelPortal_Left",
         )
+        _build_tunnel_headland_cap(
+            "TunnelPortal_HeadlandCap_Left",
+            env_col,
+            -1.0,
+            bridge_half,
+            track_y,
+            water_z,
+            int(spec["seed"]),
+            terrain_mat,
+        )
     if has_right_tun:
         tx_r = bridge_half + 1.5
         instantiate_prototype(
@@ -1358,6 +1452,16 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
             location=(tx_r, track_y(tx_r), 0.0),
             yaw_rad=track_yaw(tx_r),
             prefix="TunnelPortal_Right",
+        )
+        _build_tunnel_headland_cap(
+            "TunnelPortal_HeadlandCap_Right",
+            env_col,
+            1.0,
+            bridge_half,
+            track_y,
+            water_z,
+            int(spec["seed"]) + 19,
+            terrain_mat,
         )
     if stage_layout in ("ground_level_meadow_valley", "desert_mesa_corridor", "river_delta_flatland", "village_station_crossing"):
         sem_proto = get_proto("signal_semaphore", "village")

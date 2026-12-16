@@ -606,21 +606,23 @@ def build_landmark_amalfi_villa():
     peach = mat_hex("AmalfiPeach", "#DF9B76", 0.82)
     lemon = mat_hex("AmalfiLemon", "#E5C272", 0.82)
     cream = mat_hex("AmalfiCream", "#EFE4CE", 0.82)
-    plinth_stone = mat_hex("AmalfiStonePlinth", "#9A8F7C", 0.90)
+    plinth_stone = mat_hex("AmalfiStonePlinth", "#B8AC96", 0.88)
+    coping_stone = mat_hex("AmalfiStoneCoping", "#D5CBB7", 0.84)
     tile = mat_hex("TerraRoof", "#A94832", 0.78)
     win = mat_hex("VillaWin", "#FFD47A", 0.42, emission_hex="#FFD47A", emission_strength=1.2)
 
     plinths = [
-        ("MainPlinth", (0.0, 0.0, -2.58), (5.55, 4.55, 5.65)),
-        ("UpperPlinth", (-1.5, 0.8, -2.58), (3.95, 3.75, 5.65)),
-        ("TerrPlinth", (2.4, -0.8, -2.58), (3.55, 3.35, 5.65)),
+        ("MainPlinth", (0.0, 0.0, -3.70), (5.52, 4.52, 7.50)),
+        ("UpperPlinth", (-1.5, 0.8, -3.70), (3.92, 3.72, 7.50)),
+        ("TerrPlinth", (2.4, -0.8, -3.70), (3.52, 3.32, 7.50)),
     ]
     for pname, ploc, psz in plinths:
         make_box(pname, psz, ploc, (0, 0, 0), plinth_stone, root, 0.04)
+        make_box(f"{pname}_Coping", (psz[0] + 0.16, psz[1] + 0.16, 0.22), (ploc[0], ploc[1], 0.04), (0, 0, 0), coping_stone, root, 0.03)
 
     blocks = [
         ("MainVilla", (0.0, 0.0, 2.4), (5.4, 4.4, 4.8), peach),
-        ("UpperWing", (-1.5, 0.8, 5.2), (3.8, 3.6, 3.8), lemon),
+        ("UpperWing", (-1.5, 0.8, 3.55), (3.8, 3.6, 7.1), lemon),
         ("TerraceBlock", (2.4, -0.8, 1.8), (3.4, 3.2, 3.6), cream),
     ]
     for name, loc, sz, mat in blocks:
