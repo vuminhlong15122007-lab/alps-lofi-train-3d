@@ -1,0 +1,37 @@
+{
+  "shard_id": 1,
+  "shard_key": "shard_01",
+  "region_id": "swiss_alps_landwasser",
+  "region_title": "Switzerland: Alps & Matterhorn",
+  "status": "completed",
+  "completed_at_utc": "2026-12-16T08:54:31Z",
+  "worker_host": "devbox",
+  "renderer": "Official Blender 4.2 LTS Cycles Oil-Painting (Anisotropic Kuwahara + Canvas Impasto + AgX + OIDN)",
+  "expansion_model": {
+    "shard_num": 1,
+    "slug": "glacier_dome_coach",
+    "title": "Glacier Express Curved Glass Dome Coach",
+    "expected_glb": "models/glb/shard_01_glacier_dome_coach.glb",
+    "expected_blend": "models/blend/shard_01_glacier_dome_coach.blend"
+  },
+  "scenes_raytraced": 50,
+  "contact_sheet": "outputs/shard_01/shard_01_cycles_contact_sheet_50_scenes.jpg",
+  "hero_video_mp4": "outputs/shard_01/videos/scene_0001.mp4",
+  "qa_report": {
+    "shard_key": "shard_01",
+    "passed": true,
+    "keyframes_checked": 50,
+    "defective_keyframes": {},
+    "contact_sheet_issues": [],
+    "video_issues": [],
+    "video_meta": {
+      "duration_sec": 12.0,
+      "size_bytes": 14019380,
+      "codec": "h264",
+      "width": 1280,
+      "height": 720,
+      "fps": "30/1"
+    },
+    "expansion_glb_ok": true
+  }
+}
