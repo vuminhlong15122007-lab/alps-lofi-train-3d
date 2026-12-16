@@ -1,0 +1,37 @@
+{
+  "shard_id": 2,
+  "shard_key": "shard_02",
+  "region_id": "swiss_alps_landwasser",
+  "region_title": "Switzerland: Alps & Matterhorn",
+  "status": "completed",
+  "completed_at_utc": "2026-12-16T09:05:22Z",
+  "worker_host": "devbox",
+  "renderer": "Official Blender 4.2 LTS Cycles Oil-Painting (Anisotropic Kuwahara + Canvas Impasto + AgX + OIDN)",
+  "expansion_model": {
+    "shard_num": 2,
+    "slug": "crocodile_ce68_loco",
+    "title": "Swiss Heritage Ce 6/8 Crocodile Articulated Locomotive",
+    "expected_glb": "models/glb/shard_02_crocodile_ce68_loco.glb",
+    "expected_blend": "models/blend/shard_02_crocodile_ce68_loco.blend"
+  },
+  "scenes_raytraced": 50,
+  "contact_sheet": "outputs/shard_02/shard_02_cycles_contact_sheet_50_scenes.jpg",
+  "hero_video_mp4": "outputs/shard_02/videos/scene_0051.mp4",
+  "qa_report": {
+    "shard_key": "shard_02",
+    "passed": true,
+    "keyframes_checked": 50,
+    "defective_keyframes": {},
+    "contact_sheet_issues": [],
+    "video_issues": [],
+    "video_meta": {
+      "duration_sec": 12.0,
+      "size_bytes": 15115621,
+      "codec": "h264",
+      "width": 1280,
+      "height": 720,
+      "fps": "30/1"
+    },
+    "expansion_glb_ok": true
+  }
+}
