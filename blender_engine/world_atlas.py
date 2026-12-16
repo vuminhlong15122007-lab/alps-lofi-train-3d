@@ -843,10 +843,7 @@ WORLD_ATLAS: list[dict] = [
                 "has_crossing_gate": False,
                 "flora_density": 0.80,
                 "hero_camera": "low_angle_monumental_up",
-                "landmarks": [
-                    _lm("landmark_butte_mesa", "rock", -52.0, 74.0, 1.65, 0.18, "terrain", -2.8, "ButteMesa_L"),
-                    _lm("landmark_butte_mesa", "rock", 48.0, 82.0, 1.85, -0.35, "terrain", -2.8, "ButteMesa_R"),
-                ],
+                "landmarks": [],
             },
             {
                 "id": "monument_valley_mesas",
@@ -862,11 +859,7 @@ WORLD_ATLAS: list[dict] = [
                 "has_oasis": False,
                 "flora_density": 0.90,
                 "hero_camera": "epic_wide_establishing",
-                "landmarks": [
-                    _lm("landmark_butte_mesa", "rock", -62.0, 140.0, 2.20, 0.12, "horizon_ground", -3.2, "MonumentButte_W"),
-                    _lm("landmark_butte_mesa", "rock", 12.0, 165.0, 2.50, -0.20, "horizon_ground", -3.2, "MonumentButte_C"),
-                    _lm("landmark_butte_mesa", "rock", 78.0, 132.0, 2.00, 0.35, "horizon_ground", -3.2, "MonumentButte_E"),
-                ],
+                "landmarks": [],
             },
             {
                 "id": "sedona_redrock_viaduct",
@@ -881,10 +874,7 @@ WORLD_ATLAS: list[dict] = [
                 "has_crossing_gate": False,
                 "flora_density": 0.75,
                 "hero_camera": "telephoto_compressed_horizon",
-                "landmarks": [
-                    _lm("landmark_butte_mesa", "rock", -48.0, 72.0, 1.60, 0.25, "terrain", -2.8, "SedonaButte_L"),
-                    _lm("landmark_butte_mesa", "rock", 48.0, 84.0, 1.75, -0.30, "terrain", -2.8, "SedonaButte_R"),
-                ],
+                "landmarks": [],
             },
             {
                 "id": "arizona_canyon_tunnel_cut",
@@ -899,9 +889,7 @@ WORLD_ATLAS: list[dict] = [
                 "has_crossing_gate": False,
                 "flora_density": 0.70,
                 "hero_camera": "tunnel_emergence_dramatic",
-                "landmarks": [
-                    _lm("landmark_butte_mesa", "rock", 46.0, 80.0, 1.80, -0.20, "terrain", -2.8, "RimButte_R"),
-                ],
+                "landmarks": [],
             },
             {
                 "id": "santa_fe_desert_depot",
@@ -916,10 +904,7 @@ WORLD_ATLAS: list[dict] = [
                 "has_crossing_gate": True,
                 "flora_density": 0.85,
                 "hero_camera": "station_platform_life",
-                "landmarks": [
-                    _lm("landmark_butte_mesa", "rock", -54.0, 96.0, 1.85, 0.15, "terrain", -2.8, "SantaFeButte_L"),
-                    _lm("landmark_butte_mesa", "rock", 56.0, 108.0, 1.95, -0.25, "terrain", -2.8, "SantaFeButte_R"),
-                ],
+                "landmarks": [],
             },
         ],
     },

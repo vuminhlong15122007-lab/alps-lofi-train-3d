@@ -500,19 +500,80 @@ def build_tree_saguaro_cactus():
 def build_landmark_butte_mesa():
     reset_scene()
     root = create_empty("landmark_butte_mesa")
-    base_sand = mat_hex("MesaBase", "#9C4A30", 0.90)
-    mid_sand = mat_hex("MesaMid", "#BC653E", 0.90)
-    top_cap = mat_hex("MesaCap", "#D28E58", 0.88)
+    talus_sand = mat_hex("MesaTalus", "#7A4C38", 0.92)
+    mid_sand = mat_hex("MesaShelf", "#A65E3F", 0.90)
+    cliff_sand = mat_hex("MesaCliff", "#8E4A32", 0.90)
+    cap_sand = mat_hex("MesaCap", "#C69265", 0.88)
 
-    # Deeply rooted talus apron (z = -6.0 .. +6.5) so mesa never overhangs on canyon slopes
-    skirt = make_cone("TalusSkirt", 14.5, 8.2, 12.5, 24, (0, 0, 0.25), (0, 0, 0.2), base_sand, root, jitter=0.18, seed=41)
-    set_shading(skirt, smooth=True)
-    mid = make_cone("MidCliff", 8.0, 5.8, 7.8, 24, (0.3, -0.2, 9.8), (0, 0, 0.5), mid_sand, root, jitter=0.15, seed=42)
-    set_shading(mid, smooth=True)
-    cap = make_cone("CapMonolith", 5.9, 4.9, 5.4, 22, (-0.2, 0.1, 15.8), (0, 0, 0.9), top_cap, root, jitter=0.12, seed=43)
-    set_shading(cap, smooth=True)
-    spire = make_cone("SideSpire", 4.6, 2.4, 10.5, 18, (5.4, -1.8, 5.0), (0, 0, 1.3), mid_sand, root, jitter=0.16, seed=44)
-    set_shading(spire, smooth=True)
+    def _make_faceted_tier(
+        name: str,
+        rings: list[tuple[float, float]],
+        n_sides: int,
+        seed_val: int,
+        mat: bpy.types.Material,
+        xy_offset: tuple[float, float] = (0.0, 0.0),
+        stretch: tuple[float, float] = (1.18, 0.86),
+    ):
+        bm = bmesh.new()
+        ox, oy = xy_offset
+        sx, sy = stretch
+        ring_verts: list[list[bmesh.types.BMVert]] = []
+        for rz, r_base in rings:
+            verts_r: list[bmesh.types.BMVert] = []
+            for i in range(n_sides):
+                ang = (i / float(n_sides)) * math.tau
+                flute = (
+                    1.0
+                    + 0.14 * math.sin(ang * 3.0 + seed_val * 0.7)
+                    + 0.09 * math.cos(ang * 5.0 - seed_val * 1.1)
+                    + 0.06 * math.sin(ang * 7.0 + rz * 0.12)
+                )
+                rr = r_base * flute
+                verts_r.append(bm.verts.new((ox + math.cos(ang) * rr * sx, oy + math.sin(ang) * rr * sy, rz)))
+            ring_verts.append(verts_r)
+        for k in range(len(ring_verts) - 1):
+            r0 = ring_verts[k]
+            r1 = ring_verts[k + 1]
+            for i in range(n_sides):
+                ni = (i + 1) % n_sides
+                f = bm.faces.new((r0[i], r0[ni], r1[ni], r1[i]))
+                f.smooth = False
+        top_f = bm.faces.new(ring_verts[-1])
+        top_f.smooth = False
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        mesh = bpy.data.meshes.new(f"{name}_Mesh")
+        bm.to_mesh(mesh)
+        bm.free()
+        obj = bpy.data.objects.new(name, mesh)
+        bpy.context.scene.collection.objects.link(obj)
+        assign_material(obj, mat)
+        obj.parent = root
+        return obj
+
+    # Deeply buried talus apron (z=-24m..+4.5m) + stepped angular sandstone ledges & flat caprock
+    _make_faceted_tier("TalusFoundation", [(-24.0, 22.0), (-12.0, 17.5), (0.0, 14.0), (4.5, 12.2)], 18, 11, talus_sand)
+    _make_faceted_tier("LowerSandstoneShelf", [(3.5, 12.5), (6.0, 10.6), (8.2, 9.4)], 16, 23, mid_sand)
+    _make_faceted_tier("MainMesaCliff", [(7.6, 9.2), (12.0, 8.5), (16.4, 7.9)], 16, 37, cliff_sand)
+    _make_faceted_tier("MesaCaprock", [(15.8, 8.3), (18.6, 7.5)], 16, 49, cap_sand, xy_offset=(-0.2, 0.2))
+    # Asymmetric Monument Valley "Mitten" thumb spire rooted down to z=-16m
+    _make_faceted_tier(
+        "MittenThumbShaft",
+        [(-16.0, 5.2), (-4.0, 4.1), (4.0, 3.2), (11.5, 2.5)],
+        12,
+        61,
+        cliff_sand,
+        xy_offset=(8.4, -2.6),
+        stretch=(0.95, 0.90),
+    )
+    _make_faceted_tier(
+        "MittenThumbCap",
+        [(11.2, 2.7), (14.2, 2.1)],
+        12,
+        61,
+        cap_sand,
+        xy_offset=(8.4, -2.6),
+        stretch=(0.95, 0.90),
+    )
     return _export(root, "landmark_butte_mesa")
 
 

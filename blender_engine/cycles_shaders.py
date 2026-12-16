@@ -349,28 +349,28 @@ BIOME_PALETTES = {
     },
     "usa_grand_canyon": {
         "red_strata": True,
-        "grass_shadow": "#6E5A36",
-        "grass_mid": "#8D6C42",
-        "grass_sun": "#B7874C",
-        "scree": "#C26D42",
-        "cliff_shadow": "#8A331F",
-        "cliff_mid": "#B9512E",
-        "cliff_hi": "#DA8649",
-        "cliff_moss": "#E8B173",
-        "pebble_a": "#8A5B40",
-        "pebble_b": "#BC845A",
-        "snow_col": "#EFC896",
-        "water_deep": "#5B483A",
-        "water_mid": "#8C6D56",
-        "water_foam": "#E6D7C7",
+        "grass_shadow": "#6E5D40",
+        "grass_mid": "#947952",
+        "grass_sun": "#BA9865",
+        "scree": "#A6825C",
+        "cliff_shadow": "#5E4032",
+        "cliff_mid": "#926147",
+        "cliff_hi": "#C4976E",
+        "cliff_moss": "#A48B68",
+        "pebble_a": "#846148",
+        "pebble_b": "#B78F6A",
+        "snow_col": "#E5C69A",
+        "water_deep": "#56483C",
+        "water_mid": "#826C58",
+        "water_foam": "#E2D5C5",
         "viaduct_c1": "#8E7560",
         "viaduct_c2": "#AD937B",
         "viaduct_mortar": "#5C4B3D",
         "viaduct_wash": "#735B46",
         "viaduct_grain": "#806855",
-        "rock_shadow": "#7D3723",
-        "rock_mid": "#B45A36",
-        "rock_hi": "#D98E54",
+        "rock_shadow": "#5F4234",
+        "rock_mid": "#906249",
+        "rock_hi": "#BF956E",
     },
     "italy_amalfi_tuscany": {
         "grass_shadow": "#324D28",
@@ -1006,7 +1006,7 @@ def make_cycles_terrain_material(
     noise_strata.inputs["Scale"].default_value = 1.15
     noise_strata.inputs["Detail"].default_value = 7.0
     noise_strata.inputs["Roughness"].default_value = 0.72
-    noise_strata.inputs["Distortion"].default_value = 1.55
+    noise_strata.inputs["Distortion"].default_value = 0.75 if pal.get("red_strata") else 1.55
     nt.links.new(map_strata.outputs["Vector"], noise_strata.inputs["Vector"])
 
     mix_r1 = nt.nodes.new("ShaderNodeMix")
@@ -1019,7 +1019,7 @@ def make_cycles_terrain_material(
     hi_fac.inputs["From Min"].default_value = 0.45
     hi_fac.inputs["From Max"].default_value = 0.78
     hi_fac.inputs["To Min"].default_value = 0.0
-    hi_fac.inputs["To Max"].default_value = 0.65
+    hi_fac.inputs["To Max"].default_value = 0.45 if pal.get("red_strata") else 0.65
     hi_fac.clamp = True
     nt.links.new(noise_stroke.outputs["Fac"], hi_fac.inputs["Value"])
 
@@ -1032,29 +1032,52 @@ def make_cycles_terrain_material(
     cliff_out = mix_r2.outputs["Result"]
 
     if pal.get("red_strata"):
-        # Grand Canyon crisp horizontal sedimentary red-rock bands along Z
+        # Broad natural Grand Canyon Navajo sandstone & Supai shale strata along Z (no thin zebra stripes)
         wave_st = nt.nodes.new("ShaderNodeTexWave")
         wave_st.wave_type = "BANDS"
         wave_st.bands_direction = "Z"
-        wave_st.inputs["Scale"].default_value = 0.34
+        wave_st.inputs["Scale"].default_value = 0.055
         wave_st.inputs["Distortion"].default_value = 1.6
         wave_st.inputs["Detail"].default_value = 5.0
+        wave_st.inputs["Detail Scale"].default_value = 2.0
         nt.links.new(geom.outputs["Position"], wave_st.inputs["Vector"])
 
         st_mask = nt.nodes.new("ShaderNodeMapRange")
-        st_mask.inputs["From Min"].default_value = 0.28
-        st_mask.inputs["From Max"].default_value = 0.75
+        st_mask.inputs["From Min"].default_value = 0.32
+        st_mask.inputs["From Max"].default_value = 0.78
         st_mask.inputs["To Min"].default_value = 0.0
-        st_mask.inputs["To Max"].default_value = 0.68
+        st_mask.inputs["To Max"].default_value = 0.28
         st_mask.clamp = True
         nt.links.new(wave_st.outputs["Fac"], st_mask.inputs["Value"])
 
         mix_st = nt.nodes.new("ShaderNodeMix")
         mix_st.data_type = "RGBA"
-        mix_st.inputs["B"].default_value = hex_rgba("#E49D5E")
+        mix_st.inputs["B"].default_value = hex_rgba("#CAA780")
         nt.links.new(st_mask.outputs["Result"], mix_st.inputs["Factor"])
         nt.links.new(cliff_out, mix_st.inputs["A"])
-        cliff_out = mix_st.outputs["Result"]
+
+        wave_st2 = nt.nodes.new("ShaderNodeTexWave")
+        wave_st2.wave_type = "BANDS"
+        wave_st2.bands_direction = "Z"
+        wave_st2.inputs["Scale"].default_value = 0.026
+        wave_st2.inputs["Distortion"].default_value = 1.4
+        wave_st2.inputs["Detail"].default_value = 4.0
+        nt.links.new(geom.outputs["Position"], wave_st2.inputs["Vector"])
+
+        st2_mask = nt.nodes.new("ShaderNodeMapRange")
+        st2_mask.inputs["From Min"].default_value = 0.40
+        st2_mask.inputs["From Max"].default_value = 0.84
+        st2_mask.inputs["To Min"].default_value = 0.0
+        st2_mask.inputs["To Max"].default_value = 0.22
+        st2_mask.clamp = True
+        nt.links.new(wave_st2.outputs["Fac"], st2_mask.inputs["Value"])
+
+        mix_st2 = nt.nodes.new("ShaderNodeMix")
+        mix_st2.data_type = "RGBA"
+        mix_st2.inputs["B"].default_value = hex_rgba("#6E4836")
+        nt.links.new(st2_mask.outputs["Result"], mix_st2.inputs["Factor"])
+        nt.links.new(mix_st.outputs["Result"], mix_st2.inputs["A"])
+        cliff_out = mix_st2.outputs["Result"]
 
     moss_fac = nt.nodes.new("ShaderNodeMapRange")
     moss_fac.inputs["From Min"].default_value = 0.60

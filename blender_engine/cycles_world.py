@@ -261,6 +261,39 @@ def instantiate_prototype(
     return parent_root
 
 
+def _smax(a: float, b: float, k: float = 4.5) -> float:
+    h = max(k - abs(a - b), 0.0) / k
+    return max(a, b) + h * h * k * 0.25
+
+
+def _mesa_monolith(
+    mx: float,
+    y: float,
+    cx: float,
+    cy: float,
+    rx: float,
+    ry: float,
+    height: float,
+    warp_x: float,
+    warp_y: float,
+    thumb: tuple[float, float, float, float, float] | None = None,
+) -> float:
+    wx = (mx - cx + warp_x) / rx
+    wy = (y - cy + warp_y) / ry
+    r = math.hypot(wx, wy)
+    talus = height * 0.34 * math.exp(-((r / 1.55) ** 2.0))
+    bench = height * 0.60 * math.exp(-((r / 1.12) ** 4.2))
+    cap = height * math.exp(-(r ** 5.2))
+    val = _smax(_smax(talus, bench, k=3.5), cap, k=3.0)
+    if thumb is not None:
+        tx, ty, trx, try_, th = thumb
+        tr = math.hypot((mx - tx + warp_x * 0.45) / trx, (y - ty + warp_y * 0.45) / try_)
+        t_talus = th * 0.38 * math.exp(-((tr / 1.50) ** 2.0))
+        t_shaft = th * math.exp(-(tr ** 4.4))
+        val = _smax(val, _smax(t_talus, t_shaft, k=2.5), k=4.0)
+    return val
+
+
 def build_height_sampler(spec: dict, bridge_half: float, track_y_fn, water_z: float | None = None):
     """Multi-Biome World Terrain Heightfield supporting all 12 destinations and 9 Core v4 stage topologies."""
     seed = int(spec["seed"])
@@ -313,13 +346,28 @@ def build_height_sampler(spec: dict, bridge_half: float, track_y_fn, water_z: fl
         # ------------------------------------------------------------------
         if stage_layout == "desert_mesa_corridor":
             dune_wave = math.sin(mx * 0.044 + y * 0.025 + (seed % 7)) * 1.9 + math.sin(mx * 0.018 - y * 0.031) * 2.4
-            flank = min(1.0, max(0.0, (abs(mx - 6.0) - 42.0) / 46.0))
-            flank_s = flank * flank * (3.0 - 2.0 * flank)
-            depth_s = min(1.0, max(0.0, (y - 18.0) / 52.0))
-            raw_mesa = (10.0 + ridge * 18.0 + hills * 8.0) * flank_s * depth_s
-            stepped_mesa = math.floor(raw_mesa / 4.2) * 4.2 + 1.8
-            mesa_elev = raw_mesa * 0.38 + stepped_mesa * 0.62 if flank_s * depth_s > 0.05 else 0.0
-            z = max(eff_water_z + 0.65, -2.25 + dune_wave * (1.0 - 0.55 * flank_s) + (hills - 0.5) * 4.4 + mesa_elev)
+            if region_id == "usa_grand_canyon":
+                flank = min(1.0, max(0.0, (abs(mx - 4.0) - 66.0) / 48.0))
+                flank_s = flank * flank * (3.0 - 2.0 * flank)
+                depth_s = min(1.0, max(0.0, (y - 18.0) / 52.0))
+                raw_side = (7.0 + ridge * 9.0 + hills * 4.5) * flank_s * depth_s
+                side_elev = raw_side - 0.65 * math.sin(raw_side * (math.tau / 7.5))
+                wx = (fbm2(mx * 0.032 + 1.7, y * 0.032 - 0.9, seed + 401, 3) - 0.5) * 10.5
+                wy = (fbm2(mx * 0.032 - 2.3, y * 0.032 + 1.4, seed + 521, 3) - 0.5) * 8.5
+                b1 = _mesa_monolith(mx, y, -74.0, 148.0, 24.0, 18.0, 42.0, wx, wy, thumb=(-46.0, 144.0, 7.2, 7.2, 28.0))
+                b2 = _mesa_monolith(mx, y, 6.0, 180.0, 26.0, 19.0, 36.0, wx, wy)
+                b3 = _mesa_monolith(mx, y, 84.0, 136.0, 34.0, 19.0, 44.0, wx, wy, thumb=(54.0, 146.0, 14.0, 13.0, 26.0))
+                butte_h = max(b1, b2, b3)
+                butte_h = max(0.0, butte_h - 0.65 * math.sin(butte_h * (math.tau / 8.5))) + crag * 0.35 * min(1.0, butte_h / 18.0)
+                z = max(eff_water_z + 0.65, -2.25 + dune_wave * 0.55 + (hills - 0.5) * 3.0 + side_elev + butte_h)
+            else:
+                flank = min(1.0, max(0.0, (abs(mx - 6.0) - 42.0) / 46.0))
+                flank_s = flank * flank * (3.0 - 2.0 * flank)
+                depth_s = min(1.0, max(0.0, (y - 18.0) / 52.0))
+                raw_mesa = (10.0 + ridge * 18.0 + hills * 8.0) * flank_s * depth_s
+                stepped_mesa = math.floor(raw_mesa / 4.2) * 4.2 + 1.8
+                mesa_elev = raw_mesa * 0.38 + stepped_mesa * 0.62 if flank_s * depth_s > 0.05 else 0.0
+                z = max(eff_water_z + 0.65, -2.25 + dune_wave * (1.0 - 0.55 * flank_s) + (hills - 0.5) * 4.4 + mesa_elev)
             if has_oasis:
                 oasis_r2 = ((mx - 18.0) / 24.0) ** 2 + ((y + 26.0) / 15.0) ** 2
                 oasis_mask = math.exp(-(oasis_r2 * 1.45))
@@ -457,9 +505,7 @@ def build_height_sampler(spec: dict, bridge_half: float, track_y_fn, water_z: fl
         wall_elev = v_smooth * (canyon_depth + capped_elev)
 
         if region_id == "usa_grand_canyon":
-            step_h = 5.2
-            stepped = math.floor(wall_elev / step_h) * step_h + step_h * 0.35
-            wall_elev = wall_elev * 0.42 + stepped * 0.58
+            wall_elev = wall_elev - 0.95 * math.sin(wall_elev * (math.tau / 7.5))
         elif region_id == "china_guilin_karst":
             k_left = 24.0 * math.exp(-(((mx + 48.0) / 22.0) ** 2 + ((y - 66.0) / 22.0) ** 2))
             k_right = 26.0 * math.exp(-(((mx - 46.0) / 22.0) ** 2 + ((y - 72.0) / 22.0) ** 2))
@@ -496,15 +542,19 @@ def build_height_sampler(spec: dict, bridge_half: float, track_y_fn, water_z: fl
             corr = math.exp(-((dy_track / 6.0) ** 2)) * sx
             is_tun = (x < 0 and bool(sub_loc.get("left_tunnel"))) or (x > 0 and bool(sub_loc.get("right_tunnel")))
             if is_tun:
-                # Carve crisp portal vestibule through [bridge_half-1.5, bridge_half+4.0] then rise into solid mountain cliff!
-                into = min(1.0, max(0.0, (abs(x) - (bridge_half + 4.2)) / 8.5))
+                # Smooth bore opening (0 inside track bore |dy|<2.5, 1 outside portal masonry wings |dy|>4.4)
+                lat_t = min(1.0, max(0.0, (abs(dy_track) - 2.5) / 1.9))
+                lat_s = lat_t * lat_t * (3.0 - 2.0 * lat_t)
+                flank_in = min(1.0, max(0.0, (abs(x) - (bridge_half - 1.8)) / 5.8))
+                bore_in = min(1.0, max(0.0, (abs(x) - (bridge_half + 4.0)) / 8.5))
+                into = bore_in * (1.0 - lat_s) + max(bore_in, flank_in) * lat_s
                 into_s = into * into * (3.0 - 2.0 * into)
-                lat_cover = math.exp(-((dy_track / 20.0) ** 2))
-                cliff_z = 9.5 + hills * 14.0 + into_s * 16.0
-                w_cliff = into_s * max(0.65, lat_cover) * 0.94
+                lat_cover = math.exp(-((dy_track / 22.0) ** 2))
+                cliff_z = 11.5 + hills * 14.0 + into_s * 16.0
+                w_cliff = into_s * max(0.68, lat_cover) * 0.95
                 z = z * (1.0 - w_cliff) + max(z, cliff_z) * w_cliff
-                if abs(x) <= bridge_half + 4.4:
-                    mouth = math.exp(-((dy_track / 3.4) ** 2)) * min(1.0, max(0.0, (abs(x) - (bridge_half - 1.2)) / 2.4))
+                if abs(dy_track) < 3.4 and abs(x) <= bridge_half + 4.2:
+                    mouth = math.exp(-((dy_track / 2.6) ** 2)) * min(1.0, max(0.0, (abs(x) - (bridge_half - 1.4)) / 2.2))
                     z = z * (1.0 - mouth * 0.96) + (-0.06) * (mouth * 0.96)
             else:
                 z = z * (1.0 - corr * 0.94) + (-0.02) * (corr * 0.94)
@@ -581,9 +631,9 @@ DISTANT_MOUNTAIN_PROFILES = {
         ("HorizonNordicGlacier", (-360.0, 360.0), (375.0, 495.0), 20.0, 44.0, ("#3C5576", "#516E88", "#75889B", "#F2F6FA", 21.0)),
     ],
     "usa_grand_canyon": [
-        ("MidSandstoneButte", (-140.0, 140.0), (172.0, 260.0), 12.0, 26.0, ("#5D2F21", "#8B462E", "#BE6941", "#E29B6C", 999.0)),
-        ("FarColoradoRim", (-250.0, 250.0), (265.0, 375.0), 18.0, 38.0, ("#734135", "#A45B3F", "#CD8059", "#E8AE82", 999.0)),
-        ("HorizonCanyonMesa", (-360.0, 360.0), (380.0, 495.0), 22.0, 42.0, ("#8C584D", "#B7755C", "#D69473", "#ECC29C", 999.0)),
+        ("MidSandstoneButte", (-185.0, 185.0), (175.0, 265.0), 10.0, 26.0, ("#58382E", "#8A543B", "#B97D56", "#D9AC80", 999.0)),
+        ("FarColoradoRim", (-280.0, 280.0), (265.0, 380.0), 16.0, 38.0, ("#6E4B42", "#9D6850", "#C48E6D", "#E0B995", 999.0)),
+        ("HorizonCanyonMesa", (-390.0, 390.0), (380.0, 505.0), 20.0, 44.0, ("#886862", "#B28674", "#D0A38B", "#E6C6A8", 999.0)),
     ],
     "italy_amalfi_tuscany": [
         ("MidAmalfiSpur", (-145.0, 145.0), (172.0, 260.0), 9.0, 20.0, ("#32506A", "#4A6E58", "#8A8270", "#D6CBB8", 999.0)),
@@ -622,7 +672,8 @@ def build_distant_mountain_layers(spec: dict, col: bpy.types.Collection, terrain
     """Build 3 iconic oil-painted distant massif layers (Matterhorn Alps, Mt. Fuji, Guilin Karsts, Grand Canyon Mesas, etc.)."""
     seed = int(spec["seed"])
     region_id = spec["region"]["id"]
-    _, _, mirror_x = _get_scene_sub_loc(spec)
+    _, sub_loc, mirror_x = _get_scene_sub_loc(spec)
+    stage_layout = sub_loc.get("stage_layout", spec["topology"].get("stage_layout", "grand_viaduct"))
     layers = DISTANT_MOUNTAIN_PROFILES.get(region_id, DISTANT_MOUNTAIN_PROFILES["swiss_alps_landwasser"])
     mid_z_fn = None
 
@@ -644,6 +695,7 @@ def build_distant_mountain_layers(spec: dict, col: bpy.types.Collection, terrain
             base_h=base_h,
             amp_h=amp_h,
             region_id=region_id,
+            stage_layout=stage_layout,
         ):
             xm = x * mirror_x
             env = max(0.0, 1.0 - ((y - y_mid) / y_half) ** 2)
@@ -677,13 +729,22 @@ def build_distant_mountain_layers(spec: dict, col: bpy.types.Collection, terrain
                 return -20.0 + max(env * (base_h + r_fine * 6.0), env * 0.35 * base_h + karst_sum + crag * 0.7)
 
             if region_id == "usa_grand_canyon":
-                raw = base_h + r_main * amp_h * 0.72 + r_fine * 8.0 + crag * 0.7
-                if idx >= 1:
-                    lobe_a = math.exp(-(((xm + 75.0) / 52.0) ** 2)) * (amp_h * 0.55)
-                    lobe_b = math.exp(-(((xm - 62.0) / 48.0) ** 2)) * (amp_h * 0.60)
-                    raw += lobe_a + lobe_b
-                stepped = math.floor(raw / 6.5) * 6.5 + 3.0
-                return -22.0 + env * (raw * 0.40 + stepped * 0.60)
+                wx = (fbm2(xm * 0.02 + idx * 1.9, y * 0.02, seed + 1901, 3) - 0.5) * 16.0
+                wy = (fbm2(xm * 0.02 - 1.3, y * 0.02 + idx * 2.1, seed + 2011, 3) - 0.5) * 12.0
+                if idx == 0:
+                    if stage_layout == "desert_mesa_corridor":
+                        mesas = [(-118.0, 224.0, 48.0, 22.0, 40.0, None), (46.0, 228.0, 40.0, 20.0, 36.0, None)]
+                    else:
+                        mesas = [(-104.0, 214.0, 42.0, 22.0, 38.0, None), (6.0, 232.0, 34.0, 18.0, 26.0, None), (102.0, 216.0, 44.0, 22.0, 42.0, None)]
+                elif idx == 1:
+                    mesas = [(-148.0, 322.0, 74.0, 28.0, 48.0, None), (-8.0, 332.0, 62.0, 26.0, 40.0, None), (138.0, 318.0, 78.0, 28.0, 52.0, None)]
+                else:
+                    mesas = [(-195.0, 442.0, 104.0, 32.0, 50.0, None), (22.0, 450.0, 110.0, 32.0, 46.0, None), (212.0, 438.0, 100.0, 32.0, 54.0, None)]
+                mesa_h = max((_mesa_monolith(xm, y, cx, cy, rx, ry, mh, wx, wy, th) for cx, cy, rx, ry, mh, th in mesas), default=0.0)
+                base_rim = env * (base_h * 0.45 + r_main * amp_h * 0.25)
+                h_tot = max(base_rim, env * 0.25 * base_h + mesa_h + crag * 0.45)
+                h_tot = h_tot - 0.85 * math.sin(h_tot * (math.tau / 9.5))
+                return -20.0 + h_tot
 
             if region_id == "egypt_sahara_oasis":
                 wave = math.sin(xm * 0.025 + idx * 1.4) * 3.5 + r_main * amp_h * 0.65
@@ -714,7 +775,8 @@ def build_distant_mountain_layers(spec: dict, col: bpy.types.Collection, terrain
                 lobe_c = math.exp(-(((xm - 125.0) / 58.0) ** 2)) * (amp_h * 0.56)
                 return -22.0 + env * (base_h + r_main * amp_h * 0.70 + r_fine * 13.0 + lobe_a + lobe_b + lobe_c + crag)
 
-        build_smooth_terrain_mesh(name, col, xr, yr, 140, 34, _ridge_z, mat)
+        nx_m, ny_m = (168, 42) if region_id == "usa_grand_canyon" else (140, 34)
+        build_smooth_terrain_mesh(name, col, xr, yr, nx_m, ny_m, _ridge_z, mat)
         if idx == 0:
             mid_z_fn = _ridge_z
     return mid_z_fn
@@ -1549,6 +1611,8 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
         min_flora_z = water_z + (0.65 if region_id == "egypt_sahara_oasis" else 1.1)
         if z < min_flora_z or z > snowline_z + 5.0:
             continue
+        if region_id == "usa_grand_canyon" and stage_layout == "desert_mesa_corridor" and z > 12.0:
+            continue
         if _near_landmark(x, y):
             continue
         if abs(y - track_y(x)) < 6.8:
@@ -1557,7 +1621,7 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
             continue
 
         nz = _normal_z(x, y)
-        min_nz = 0.76 if (4.0 < x * mirror_x < 64.0 and 6.0 < y < 105.0 and z < 16.0) else 0.54
+        min_nz = 0.78 if region_id == "usa_grand_canyon" else (0.76 if (4.0 < x * mirror_x < 64.0 and 6.0 < y < 105.0 and z < 16.0) else 0.54)
         if nz < min_nz:
             continue
         if _in_camera_train_corridor(x, y, z, prop_h=9.0):
@@ -1698,8 +1762,9 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
             mid_trees += 1
 
     # Cliff outcrops & shoreline boulders harmonized to regional rock palette
+    is_arid_strata = region_id in ("egypt_sahara_oasis", "usa_grand_canyon")
     rocks_placed = 0
-    rock_cap = 16 if region_id == "egypt_sahara_oasis" else 140
+    rock_cap = 16 if region_id == "egypt_sahara_oasis" else (22 if region_id == "usa_grand_canyon" else 140)
     for _ in range(850):
         if rocks_placed >= rock_cap:
             break
@@ -1714,9 +1779,9 @@ def assemble_cycles_scene(spec: dict, samples: int = 28) -> dict:
         if 0.35 <= nz < 0.78 and z > water_z + 2.5 and abs(y - track_y(x)) > 11.0 and not _near_landmark(x, y):
             if _in_camera_train_corridor(x, y, z, prop_h=4.0):
                 continue
-            r_slug = "rock_talus_scree" if region_id == "egypt_sahara_oasis" else ("rock_cliff_outcrop" if rng.random() < 0.55 else "rock_talus_scree")
+            r_slug = "rock_talus_scree" if is_arid_strata else ("rock_cliff_outcrop" if rng.random() < 0.55 else "rock_talus_scree")
             s = rng.uniform(0.55, 1.25)
-            sz_scale = s * (rng.uniform(0.35, 0.55) if region_id == "egypt_sahara_oasis" else rng.uniform(0.75, 1.15))
+            sz_scale = s * (rng.uniform(0.38, 0.58) if is_arid_strata else rng.uniform(0.75, 1.15))
             instantiate_prototype(
                 get_proto(r_slug, "rock"),
                 env_col,
