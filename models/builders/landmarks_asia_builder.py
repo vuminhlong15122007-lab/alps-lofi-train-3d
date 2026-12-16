@@ -93,13 +93,14 @@ def hex_col(hex_str: str) -> tuple[float, float, float]:
 def mat_hex(
     name: str,
     hex_str: str,
-    roughness: float = 0.78,
+    roughness: float = 0.86,
     metallic: float = 0.0,
     emission_hex: str | None = None,
     emission_strength: float = 0.0,
+    specular_ior: float = 0.08,
 ) -> bpy.types.Material:
     em = hex_col(emission_hex) if emission_hex else None
-    return core.make_material(
+    mat = core.make_material(
         name=name,
         color=hex_col(hex_str),
         roughness=roughness,
@@ -107,6 +108,10 @@ def mat_hex(
         emission_color=em,
         emission_strength=emission_strength,
     )
+    bsdf = next((n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if bsdf is not None and metallic < 0.25 and "Specular IOR Level" in bsdf.inputs:
+        bsdf.inputs["Specular IOR Level"].default_value = float(specular_ior)
+    return mat
 
 
 # ---------------------------------------------------------------------------
@@ -514,23 +519,29 @@ def build_landmark_torii_gate() -> dict:
     core.reset_scene()
     root = core.create_empty("landmark_torii_gate")
 
-    m_vermilion = mat_hex("ToriiVermilion", "#C82D1F", roughness=0.50)
-    m_lacquer = mat_hex("ToriiLacquerBlack", "#1D1F24", roughness=0.40)
-    m_basalt = mat_hex("ToriiBasaltDark", "#3C3E43", roughness=0.86)
-    m_granite = mat_hex("ToriiGraniteLight", "#7E7C74", roughness=0.84)
-    m_gold = mat_hex("ToriiGoldBronze", "#D4A33A", roughness=0.30, metallic=0.82)
+    m_vermilion = mat_hex("ToriiMineralCinnabar", "#9E3022", roughness=0.84)
+    m_lacquer = mat_hex("ToriiSumiCharcoal", "#23252A", roughness=0.82)
+    m_basalt = mat_hex("ToriiMossyBasalt", "#3C3E40", roughness=0.92)
+    m_granite = mat_hex("ToriiWeatheredGranite", "#7B776B", roughness=0.90)
+    m_moss = mat_hex("ToriiMossRock", "#4D5E3C", roughness=0.94)
+    m_straw = mat_hex("ToriiShimenawaStraw", "#B89B62", roughness=0.92)
+    m_paper = mat_hex("ToriiShidePaper", "#EAE4D2", roughness=0.88)
+    m_gold = mat_hex("ToriiAntiqueBronze", "#A8843E", roughness=0.55, metallic=0.45)
     m_glow = mat_hex(
         "ToriiLanternWarmGlow",
-        "#FFC664",
-        roughness=0.28,
-        emission_hex="#FFC258",
-        emission_strength=2.3,
+        "#FFB84E",
+        roughness=0.35,
+        emission_hex="#FFBA52",
+        emission_strength=2.2,
     )
 
     mb_vermilion = MeshBuilder("Torii_VermilionTimber", m_vermilion, root)
     mb_lacquer = MeshBuilder("Torii_BlackLacquer", m_lacquer, root)
     mb_basalt = MeshBuilder("Torii_BasaltStone", m_basalt, root)
     mb_granite = MeshBuilder("Torii_GraniteStone", m_granite, root)
+    mb_moss = MeshBuilder("Torii_MossBoulders", m_moss, root)
+    mb_straw = MeshBuilder("Torii_ShimenawaRope", m_straw, root)
+    mb_paper = MeshBuilder("Torii_ShidePaper", m_paper, root)
     mb_gold = MeshBuilder("Torii_GildedBronze", m_gold, root)
     mb_glow = MeshBuilder("Torii_LanternGlow", m_glow, root)
 
@@ -754,9 +765,48 @@ def build_landmark_torii_gate() -> dict:
         ]
         mb_basalt.add_lathe(hoju_prof, center=(lx, ly, 0.0), segs=16)
 
+    # 6) Artisanal Shimenawa braided straw rope beneath Nuki + 5 folded white Shide streamers + outer mossy stones
+    shime_stations = 13
+    shime_segs = 10
+    shime_rings: list[list[Vector]] = []
+    for si in range(shime_stations):
+        t = -1.0 + 2.0 * (si / (shime_stations - 1))
+        sx = t * 1.96
+        sz = 5.58 - 0.36 * (1.0 - t * t)
+        # Thick twisted belly in center tapering cleanly toward pillar anchors
+        rad = 0.048 + 0.105 * (1.0 - t * t) ** 0.85
+        ring = []
+        for k in range(shime_segs):
+            ang = k * (math.tau / shime_segs)
+            ring.append(Vector((sx, math.cos(ang) * rad, sz + math.sin(ang) * rad)))
+        shime_rings.append(ring)
+    mb_straw.add_loft(shime_rings, closed_u=True, cap_start=True, cap_end=True)
+
+    # Twisted rope tie collars around both pillars at nuki height + hanging straw tassels
+    for side in (-1.0, 1.0):
+        px_s = side * 2.13
+        mb_straw.add_cylinder(0.355, 0.14, (px_s, 0.0, 5.56), rot=(0.0, side * 0.05, 0.0), segs=12)
+
+    # 5 white folded paper shide zigzags hanging cleanly beneath shimenawa
+    for sh_x in (-1.22, -0.62, 0.0, 0.62, 1.22):
+        t_sh = sh_x / 1.96
+        z_top = 5.58 - 0.36 * (1.0 - t_sh * t_sh) - (0.048 + 0.105 * (1.0 - t_sh * t_sh) ** 0.85) + 0.02
+        for zi, (dz, dx_o, tilt_s) in enumerate(((-0.08, 0.0, 0.25), (-0.21, 0.045, -0.35), (-0.34, -0.02, 0.30))):
+            mb_paper.add_box((0.10, 0.025, 0.15), (sh_x + dx_o, 0.0, z_top + dz), rot=(0.0, tilt_s, 0.0))
+
+    # Low weathered mossy boulders around outer pedestals & lanterns (center gate x in [-1.7, +1.7] stays completely open)
+    moss_spots = (
+        (-3.22, 0.42, 0.12, (0.55, 0.42, 0.32)),
+        (3.26, -0.46, 0.10, (0.52, 0.40, 0.28)),
+        (-4.95, -1.78, 0.08, (0.48, 0.36, 0.26)),
+        (4.92, -1.72, 0.09, (0.46, 0.38, 0.28)),
+    )
+    for mx, my, mz, msc in moss_spots:
+        mb_moss.add_sphere(0.65, (mx, my, mz), msc, subdivisions=1)
+
     return _export_glb(
         root,
-        [mb_vermilion, mb_lacquer, mb_basalt, mb_granite, mb_gold, mb_glow],
+        [mb_vermilion, mb_lacquer, mb_basalt, mb_granite, mb_moss, mb_straw, mb_paper, mb_gold, mb_glow],
         "landmark_torii_gate",
     )
 
@@ -770,19 +820,21 @@ def build_landmark_japanese_pagoda() -> dict:
     core.reset_scene()
     root = core.create_empty("landmark_japanese_pagoda")
 
-    m_stone_base = mat_hex("PagodaIshigakiStone", "#65645E", roughness=0.88)
-    m_granite = mat_hex("PagodaGranitePlinth", "#8B887E", roughness=0.82)
-    m_vermilion = mat_hex("PagodaVermilion", "#B92D1F", roughness=0.52)
-    m_plaster = mat_hex("PagodaPlasterWhite", "#ECE5D5", roughness=0.80)
-    m_dark_wood = mat_hex("PagodaDarkTimber", "#3C271C", roughness=0.74)
-    m_roof_slate = mat_hex("PagodaRoofTileSlate", "#27323D", roughness=0.58)
-    m_bronze = mat_hex("PagodaBronzeSorin", "#C99A3A", roughness=0.32, metallic=0.82)
+    m_stone_base = mat_hex("PagodaIshigakiStone", "#5B5B53", roughness=0.92)
+    m_granite = mat_hex("PagodaGranitePlinth", "#858072", roughness=0.88)
+    m_vermilion = mat_hex("PagodaMineralCinnabar", "#9C2F22", roughness=0.84)
+    m_plaster = mat_hex("PagodaShikkuiCream", "#DDD2BA", roughness=0.88)
+    m_dark_wood = mat_hex("PagodaCedarDark", "#362419", roughness=0.88)
+    m_roof_slate = mat_hex("PagodaRoofTileSlate", "#303B45", roughness=0.82)
+    m_ridge_slate = mat_hex("PagodaRidgeSlate", "#4E5A63", roughness=0.84)
+    m_moss_stone = mat_hex("PagodaMossStone", "#4C5E3B", roughness=0.94)
+    m_bronze = mat_hex("PagodaBronzeSorin", "#A9843E", roughness=0.54, metallic=0.48)
     m_glow = mat_hex(
         "PagodaShojiWarmGlow",
-        "#FFD278",
-        roughness=0.28,
-        emission_hex="#FFC860",
-        emission_strength=1.95,
+        "#FFC15A",
+        roughness=0.35,
+        emission_hex="#FFBA4C",
+        emission_strength=2.0,
     )
 
     mb_stone = MeshBuilder("Pagoda_StoneFoundation", m_stone_base, root)
@@ -791,6 +843,8 @@ def build_landmark_japanese_pagoda() -> dict:
     mb_plaster = MeshBuilder("Pagoda_PlasterWalls", m_plaster, root)
     mb_wood = MeshBuilder("Pagoda_DarkTimber", m_dark_wood, root)
     mb_roof = MeshBuilder("Pagoda_CurvedRoofs", m_roof_slate, root)
+    mb_ridge = MeshBuilder("Pagoda_HipRidges", m_ridge_slate, root)
+    mb_moss = MeshBuilder("Pagoda_MossStones", m_moss_stone, root)
     mb_bronze = MeshBuilder("Pagoda_BronzeSorin", m_bronze, root)
     mb_glow = MeshBuilder("Pagoda_ShojiGlow", m_glow, root)
 
@@ -802,6 +856,10 @@ def build_landmark_japanese_pagoda() -> dict:
     mb_granite.add_box_z(7.45, 7.45, 0.25, 0.92, bevel=0.025, bevel_segs=1)
     mb_granite.add_box_z(6.80, 6.80, 0.88, 1.48, bevel=0.025, bevel_segs=1)
     mb_granite.add_box_z(6.45, 6.45, 1.44, 1.56, bevel=0.0)
+
+    # Low mossy stone corner accents around ground perimeter (z = -0.05 .. 0.32)
+    for mx, my in ((-3.95, -3.75), (3.95, -3.75), (-3.95, 3.85), (3.95, 3.85)):
+        mb_moss.add_sphere(0.45, (mx, my, 0.12), (1.05, 0.85, 0.55), subdivisions=1)
 
     # Front (-Y) 7-step stone stairway anchored down to z = -3.0
     mb_stone.add_box_z(2.45, 1.85, -3.0, 0.20, x=0.0, y=-4.18, bevel=0.0)
@@ -874,7 +932,7 @@ def build_landmark_japanese_pagoda() -> dict:
                 p1 = Vector(((r1 * u) * ca - (-r1) * sa, (r1 * u) * sa + (-r1) * ca, z1))
                 mb_roof.add_beam_between(p0, p1, 0.058 * s, 0.058 * s, bevel=0.0)
 
-        # 4 curved hip ridges + corner ornaments + hanging bronze bells (fūtaku)
+        # 4 curved weathered silver-slate hip ridges + corner ornaments + hanging bronze bells (fūtaku)
         for ci in range(4):
             ang = ci * (math.pi * 0.5) + math.pi * 0.25
             ca, sa = math.cos(ang), math.sin(ang)
@@ -885,7 +943,7 @@ def build_landmark_japanese_pagoda() -> dict:
                 z_hip = z_eave + apex_h * ((1.0 - f) ** 1.38) + (0.38 * s) * (f ** 2.1) + 0.07 * s
                 pts_hip.append(Vector((ca * r_hip, sa * r_hip, z_hip)))
             for hi in range(2):
-                mb_roof.add_beam_between(pts_hip[hi], pts_hip[hi + 1], 0.14 * s, 0.12 * s, bevel=0.0)
+                mb_ridge.add_beam_between(pts_hip[hi], pts_hip[hi + 1], 0.14 * s, 0.12 * s, bevel=0.0)
             tip = pts_hip[-1]
             mb_bronze.add_frustum(0.11 * s, 0.02 * s, 0.22 * s, (tip.x, tip.y, tip.z + 0.08 * s), segs=5)
             mb_bronze.add_frustum(0.085 * s, 0.03 * s, 0.22 * s, (tip.x * 0.94, tip.y * 0.94, tip.z - 0.26 * s), segs=5)
@@ -1031,7 +1089,7 @@ def build_landmark_japanese_pagoda() -> dict:
 
     return _export_glb(
         root,
-        [mb_stone, mb_granite, mb_vermilion, mb_plaster, mb_wood, mb_roof, mb_bronze, mb_glow],
+        [mb_stone, mb_granite, mb_vermilion, mb_plaster, mb_wood, mb_roof, mb_ridge, mb_moss, mb_bronze, mb_glow],
         "landmark_japanese_pagoda",
     )
 
@@ -1045,17 +1103,18 @@ def build_landmark_vietnam_stilt_house() -> dict:
     core.reset_scene()
     root = core.create_empty("landmark_vietnam_stilt_house")
 
-    m_stone = mat_hex("StiltStoneFooting", "#6B6860", roughness=0.88)
-    m_ironwood = mat_hex("StiltIronwoodDark", "#3D2618", roughness=0.78)
-    m_timber = mat_hex("StiltTimberWarm", "#714C2E", roughness=0.72)
-    m_bamboo = mat_hex("StiltBambooWall", "#B89762", roughness=0.85)
-    m_thatch_a = mat_hex("StiltThatchLayer", "#975732", roughness=0.88)
-    m_thatch_b = mat_hex("StiltThatchShadow", "#713E22", roughness=0.90)
+    m_stone = mat_hex("StiltMossyStone", "#646359", roughness=0.92)
+    m_ironwood = mat_hex("StiltIronwoodSmoked", "#382316", roughness=0.88)
+    m_timber = mat_hex("StiltTimberAged", "#6B472B", roughness=0.86)
+    m_bamboo = mat_hex("StiltBambooOchre", "#B4925B", roughness=0.90)
+    m_thatch_a = mat_hex("StiltThatchLayer", "#8D522F", roughness=0.94)
+    m_thatch_b = mat_hex("StiltThatchShadow", "#683B21", roughness=0.94)
+    m_clay = mat_hex("StiltTerracottaJar", "#964B32", roughness=0.86)
     m_glow = mat_hex(
         "StiltWarmGlow",
-        "#FFD172",
-        roughness=0.28,
-        emission_hex="#FFC95C",
+        "#FFBE52",
+        roughness=0.35,
+        emission_hex="#FFBA4C",
         emission_strength=2.15,
     )
 
@@ -1065,6 +1124,7 @@ def build_landmark_vietnam_stilt_house() -> dict:
     mb_bamboo = MeshBuilder("Stilt_BambooWeave", m_bamboo, root)
     mb_thatch_a = MeshBuilder("Stilt_ThatchRoof", m_thatch_a, root)
     mb_thatch_b = MeshBuilder("Stilt_ThatchLayers", m_thatch_b, root)
+    mb_clay = MeshBuilder("Stilt_TerracottaJar", m_clay, root)
     mb_glow = MeshBuilder("Stilt_WarmGlow", m_glow, root)
 
     col_xs = (-2.45, -0.82, 0.82, 2.45)
@@ -1153,7 +1213,7 @@ def build_landmark_vietnam_stilt_house() -> dict:
         for sy in (-1.75, -1.48, -1.20):
             mb_timber.add_box_z(0.06, 0.06, rail_z0, rail_z1 - 0.06, x=sx, y=sy, bevel=0.0)
 
-    # 4) Grounded Wooden Staircase (9 flat plank treads + twin stringers + handrails + z=-3.0 stone base!)
+    # 4) Grounded Wooden Staircase (9 flat plank treads + twin stringers + handrails + z=-3.0 stone base + chum nước)
     stair_cx = 1.34
     stair_w = 0.96
     p_bot_l = Vector((stair_cx - 0.44, -3.78, 0.14))
@@ -1161,6 +1221,20 @@ def build_landmark_vietnam_stilt_house() -> dict:
     p_bot_r = Vector((stair_cx + 0.44, -3.78, 0.14))
     p_top_r = Vector((stair_cx + 0.44, -1.94, deck_z + 0.12))
     mb_stone.add_box_z(1.36, 0.92, -3.0, 0.16, x=stair_cx, y=-3.76, bevel=0.02)
+    # Clay water jar (chum nước) resting on grounded flat stone pad beside stair foot (x=+0.34, y=-3.42)
+    mb_stone.add_box_z(0.68, 0.68, -0.35, 0.08, x=0.34, y=-3.42, bevel=0.015)
+    jar_prof = [
+        (0.18, 0.08),
+        (0.24, 0.24),
+        (0.28, 0.44),
+        (0.24, 0.62),
+        (0.17, 0.72),
+        (0.20, 0.76),
+        (0.16, 0.77),
+        (0.0, 0.77),
+    ]
+    mb_clay.add_lathe(jar_prof, center=(0.34, -3.42, 0.0), segs=12)
+    mb_timber.add_cylinder(0.21, 0.04, (0.34, -3.42, 0.79), segs=12)
     mb_iron.add_beam_between(p_bot_l, p_top_l, 0.09, 0.18, bevel=0.0)
     mb_iron.add_beam_between(p_bot_r, p_top_r, 0.09, 0.18, bevel=0.0)
 
@@ -1316,7 +1390,7 @@ def build_landmark_vietnam_stilt_house() -> dict:
 
     return _export_glb(
         root,
-        [mb_stone, mb_iron, mb_timber, mb_bamboo, mb_thatch_a, mb_thatch_b, mb_glow],
+        [mb_stone, mb_iron, mb_timber, mb_bamboo, mb_thatch_a, mb_thatch_b, mb_clay, mb_glow],
         "landmark_vietnam_stilt_house",
     )
 
@@ -1330,24 +1404,24 @@ def build_landmark_chinese_pavilion() -> dict:
     core.reset_scene()
     root = core.create_empty("landmark_chinese_pavilion")
 
-    m_stone_dark = mat_hex("PavilionGraniteDark", "#67655E", roughness=0.88)
-    m_marble = mat_hex("PavilionMarbleStone", "#A8A396", roughness=0.78)
-    m_vermilion = mat_hex("PavilionVermilion", "#B9261D", roughness=0.46)
-    m_jade_tile = mat_hex("PavilionJadeTile", "#1F5346", roughness=0.52)
-    m_gold = mat_hex("PavilionGoldTrim", "#D8A638", roughness=0.28, metallic=0.84)
+    m_stone_dark = mat_hex("PavilionGraniteMoss", "#5B5A53", roughness=0.92)
+    m_marble = mat_hex("PavilionWeatheredLimestone", "#9A9280", roughness=0.88)
+    m_vermilion = mat_hex("PavilionCinnabarLacquer", "#9E2B20", roughness=0.82)
+    m_jade_tile = mat_hex("PavilionCeladonJadeTile", "#275447", roughness=0.80)
+    m_gold = mat_hex("PavilionAntiqueBronze", "#AE883E", roughness=0.52, metallic=0.48)
     m_silk_glow = mat_hex(
         "PavilionSilkLantern",
-        "#FF5A32",
-        roughness=0.35,
-        emission_hex="#FF943C",
-        emission_strength=2.25,
+        "#F27B38",
+        roughness=0.42,
+        emission_hex="#FF9B42",
+        emission_strength=2.2,
     )
     m_win_glow = mat_hex(
         "PavilionClerestoryGlow",
-        "#FFD278",
-        roughness=0.28,
-        emission_hex="#FFC95A",
-        emission_strength=1.90,
+        "#FFC562",
+        roughness=0.35,
+        emission_hex="#FFBD52",
+        emission_strength=1.95,
     )
 
     mb_stone = MeshBuilder("Pavilion_GraniteFoundation", m_stone_dark, root)
@@ -1599,25 +1673,29 @@ def build_prop_wooden_sampan_boat() -> dict:
     core.reset_scene()
     root = core.create_empty("prop_wooden_sampan_boat")
 
-    m_hull_dark = mat_hex("SampanHullDarkWood", "#3D2719", roughness=0.78)
-    m_teak = mat_hex("SampanDeckTeak", "#644329", roughness=0.74)
-    m_canopy = mat_hex("SampanBambooCanopy", "#A88750", roughness=0.86)
-    m_bamboo_dark = mat_hex("SampanBambooHoops", "#5C4326", roughness=0.82)
-    m_rope = mat_hex("SampanRopeHemp", "#9C8964", roughness=0.90)
-    m_brass = mat_hex("SampanBrassLantern", "#BC8F38", roughness=0.34, metallic=0.82)
+    m_hull_dark = mat_hex("SampanHullDarkWood", "#2E1E14", roughness=0.88)
+    m_teak = mat_hex("SampanDeckTeak", "#6C4A2F", roughness=0.86)
+    m_canopy = mat_hex("SampanBambooCanopy", "#AE8A50", roughness=0.90)
+    m_canopy_b = mat_hex("SampanBambooToasted", "#8E6C3B", roughness=0.90)
+    m_bamboo_dark = mat_hex("SampanBambooHoops", "#49341D", roughness=0.88)
+    m_rope = mat_hex("SampanRopeHemp", "#9A855E", roughness=0.94)
+    m_hat = mat_hex("SampanNonLaPalm", "#C4A56A", roughness=0.92)
+    m_brass = mat_hex("SampanBrassLantern", "#A8823A", roughness=0.50, metallic=0.52)
     m_glow = mat_hex(
         "SampanOilLampGlow",
-        "#FFC158",
-        roughness=0.22,
-        emission_hex="#FFB74D",
+        "#FFB84A",
+        roughness=0.32,
+        emission_hex="#FFB84A",
         emission_strength=2.50,
     )
 
     mb_hull = MeshBuilder("Sampan_CurvedHull", m_hull_dark, root)
     mb_teak = MeshBuilder("Sampan_DeckAndOar", m_teak, root)
     mb_canopy = MeshBuilder("Sampan_BambooCanopy", m_canopy, root)
+    mb_canopy_b = MeshBuilder("Sampan_BambooCanopyToasted", m_canopy_b, root)
     mb_bdark = MeshBuilder("Sampan_BambooHoops", m_bamboo_dark, root)
     mb_rope = MeshBuilder("Sampan_RopeRigging", m_rope, root)
+    mb_hat = MeshBuilder("Sampan_NonLaHat", m_hat, root)
     mb_brass = MeshBuilder("Sampan_BrassLamp", m_brass, root)
     mb_glow = MeshBuilder("Sampan_OilLampGlow", m_glow, root)
 
@@ -1775,10 +1853,8 @@ def build_prop_wooden_sampan_boat() -> dict:
         sx, shw, _, szg = _hull_params(u_seat)
         mb_teak.add_box((0.26, (shw - wall_t) * 1.92, 0.050), (sx, 0.0, szg - 0.065), bevel=0.006)
 
-    # 2) Curved Woven-Bamboo Tunnel Canopy (Mui tre cong, x in [-1.06, +0.90], snug inside gunwales)
-    can_stations = 13
+    # 2) Curved 2-Tone Woven-Bamboo Tunnel Canopy (6 bays in [-1.06, +0.90], snug inside gunwales)
     arch_segs = 17
-    can_rings: list[list[Vector]] = []
     can_t = 0.038
 
     def _canopy_arch_pt(cx: float, theta: float, rad_off: float = 0.0, x_crown_shift: float = 0.0) -> Vector:
@@ -1790,16 +1866,21 @@ def build_prop_wooden_sampan_boat() -> dict:
         z = 0.36 + math.sin(theta) * rz
         return Vector((cx, y, z))
 
-    for ci in range(can_stations):
-        cx = -1.06 + (0.90 - (-1.06)) * (ci / (can_stations - 1))
-        outer_arc = [_canopy_arch_pt(cx, math.pi * (j / (arch_segs - 1)), 0.0) for j in range(arch_segs)]
-        inner_arc = [_canopy_arch_pt(cx, math.pi * (j / (arch_segs - 1)), -can_t) for j in range(arch_segs - 1, -1, -1)]
-        can_rings.append(outer_arc + inner_arc)
-    mb_canopy.add_loft(can_rings, closed_u=True, cap_start=True, cap_end=True)
+    hx_list = [-1.04 + (0.88 - (-1.04)) * (hi / 6.0) for hi in range(7)]
+    for bay_i in range(6):
+        bx0 = -1.06 if bay_i == 0 else hx_list[bay_i] + 0.002
+        bx1 = 0.90 if bay_i == 5 else hx_list[bay_i + 1] - 0.002
+        bay_rings: list[list[Vector]] = []
+        for ci in range(3):
+            cx = bx0 + (bx1 - bx0) * (ci / 2.0)
+            outer_arc = [_canopy_arch_pt(cx, math.pi * (j / (arch_segs - 1)), 0.0) for j in range(arch_segs)]
+            inner_arc = [_canopy_arch_pt(cx, math.pi * (j / (arch_segs - 1)), -can_t) for j in range(arch_segs - 1, -1, -1)]
+            bay_rings.append(outer_arc + inner_arc)
+        mb_bay = mb_canopy if (bay_i % 2 == 0) else mb_canopy_b
+        mb_bay.add_loft(bay_rings, closed_u=True, cap_start=True, cap_end=True)
 
     # 7 Exterior dark-bamboo hoop ribs + 5 longitudinal bamboo battens wrapping the canopy cleanly
-    for hi in range(7):
-        hx = -1.04 + (0.88 - (-1.04)) * (hi / 6.0)
+    for hx in hx_list:
         pts_h = [_canopy_arch_pt(hx, math.pi * (j / 14.0), 0.014) for j in range(15)]
         for j in range(14):
             mb_bdark.add_rod_between(pts_h[j], pts_h[j + 1], 0.022, 0.022, segs=8)
@@ -1869,9 +1950,32 @@ def build_prop_wooden_sampan_boat() -> dict:
         gy = ly + math.sin(ang) * 0.128
         mb_brass.add_rod_between((gx, gy, 1.13), (gx, gy, 1.37), 0.009, 0.009, segs=6)
 
+    # 5) Conical woven palm-leaf Non la hat resting on fore thwart bench (x=1.36, bench top z=0.422)
+    hat_rx = 0.06
+    mb_hat.add_frustum(
+        0.21, 0.014, 0.16,
+        (1.36, 0.22, 0.526),
+        rot=(hat_rx, 0.0, 0.0),
+        segs=18,
+    )
+    mb_bdark.add_torus(
+        0.21, 0.011,
+        (1.36, 0.225, 0.446),
+        rot=(hat_rx, 0.0, 0.0),
+        major_segs=18,
+        minor_segs=5,
+    )
+    mb_bdark.add_torus(
+        0.132, 0.006,
+        (1.36, 0.221, 0.510),
+        rot=(hat_rx, 0.0, 0.0),
+        major_segs=16,
+        minor_segs=5,
+    )
+
     return _export_glb(
         root,
-        [mb_hull, mb_teak, mb_canopy, mb_bdark, mb_rope, mb_brass, mb_glow],
+        [mb_hull, mb_teak, mb_canopy, mb_canopy_b, mb_bdark, mb_rope, mb_hat, mb_brass, mb_glow],
         "prop_wooden_sampan_boat",
     )
 
