@@ -1,0 +1,37 @@
+{
+  "shard_id": 16,
+  "shard_key": "shard_16",
+  "region_id": "greece_santorini_aegean",
+  "region_title": "Greece: Santorini Blue Domes & Aegean Sea",
+  "status": "completed",
+  "completed_at_utc": "2026-12-16T11:00:49Z",
+  "worker_host": "devbox",
+  "renderer": "Official Blender 4.2 LTS Cycles Oil-Painting (Anisotropic Kuwahara + Canvas Impasto + AgX + OIDN)",
+  "expansion_model": {
+    "shard_num": 16,
+    "slug": "wayside_alpine_shrine",
+    "title": "Carved Timber Wayside Mountain Chapel Shrine",
+    "expected_glb": "models/glb/shard_16_wayside_alpine_shrine.glb",
+    "expected_blend": "models/blend/shard_16_wayside_alpine_shrine.blend"
+  },
+  "scenes_raytraced": 50,
+  "contact_sheet": "outputs/shard_16/shard_16_cycles_contact_sheet_50_scenes.jpg",
+  "hero_video_mp4": "outputs/shard_16/videos/scene_0751.mp4",
+  "qa_report": {
+    "shard_key": "shard_16",
+    "passed": true,
+    "keyframes_checked": 50,
+    "defective_keyframes": {},
+    "contact_sheet_issues": [],
+    "video_issues": [],
+    "video_meta": {
+      "duration_sec": 12.0,
+      "size_bytes": 14397511,
+      "codec": "h264",
+      "width": 1280,
+      "height": 720,
+      "fps": "30/1"
+    },
+    "expansion_glb_ok": true
+  }
+}
