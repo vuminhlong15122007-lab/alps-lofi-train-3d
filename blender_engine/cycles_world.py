@@ -549,9 +549,9 @@ def build_height_sampler(spec: dict, bridge_half: float, track_y_fn, water_z: fl
                 bore_in = min(1.0, max(0.0, (abs(x) - (bridge_half + 4.0)) / 8.5))
                 into = bore_in * (1.0 - lat_s) + max(bore_in, flank_in) * lat_s
                 into_s = into * into * (3.0 - 2.0 * into)
-                lat_cover = math.exp(-((dy_track / 22.0) ** 2))
+                lat_cover = max(0.70, math.exp(-((dy_track / 22.0) ** 2))) if dy_track >= 0.0 else math.exp(-((dy_track / 8.5) ** 2))
                 cliff_z = 11.5 + hills * 14.0 + into_s * 16.0
-                w_cliff = into_s * max(0.68, lat_cover) * 0.95
+                w_cliff = into_s * lat_cover * 0.95
                 z = z * (1.0 - w_cliff) + max(z, cliff_z) * w_cliff
                 if abs(dy_track) < 3.4 and abs(x) <= bridge_half + 4.2:
                     mouth = math.exp(-((dy_track / 2.6) ** 2)) * min(1.0, max(0.0, (abs(x) - (bridge_half - 1.4)) / 2.2))
@@ -880,10 +880,26 @@ def _compute_camera_pose(
         lens = 26.0
     elif mode == "locomotive_hero_closeup":
         world_space_x = True
-        hx = direction * 6.0 if (head_x is None or lock_camera) else max(-bridge_half - 8.0, min(bridge_half + 8.0, float(head_x)))
-        loc = [hx + direction * 18.0 + drift * 2.5, track_y_fn(hx) - 18.5, 3.8 if flat else 5.2]
-        tgt = [hx - direction * 2.5, track_y_fn(hx) + 1.0, 2.5]
-        lens = 50.0
+        has_l = bool(sub_loc.get("left_tunnel"))
+        has_r = bool(sub_loc.get("right_tunnel"))
+        hx = direction * 6.0 if (head_x is None or lock_camera) else max(-bridge_half - 4.0, min(bridge_half + 4.0, float(head_x)))
+        ahead_x = hx + direction * 18.0
+        # Never place closeup camera past a tunnel cliff or canyon abutment wall
+        blocked_ahead = (direction > 0 and has_r and ahead_x > bridge_half - 6.0) or (
+            direction < 0 and has_l and ahead_x < -bridge_half + 6.0
+        )
+        if blocked_ahead:
+            cam_x = hx - direction * 16.0 + drift * 2.5
+            cam_y = track_y_fn(cam_x) - 22.0
+            loc = [cam_x, cam_y, 4.2 if flat else 5.8]
+            tgt = [hx - direction * 2.0, track_y_fn(hx) + 1.0, 2.8]
+            lens = 45.0
+        else:
+            if not flat:
+                ahead_x = max(-bridge_half + 4.0, min(bridge_half - 4.0, ahead_x))
+            loc = [ahead_x + drift * 2.5, track_y_fn(hx) - 19.5, 3.8 if flat else 5.2]
+            tgt = [hx - direction * 2.5, track_y_fn(hx) + 1.0, 2.5]
+            lens = 50.0
     elif mode == "bridge_arch_underlook":
         under_z = max(water_z + 1.9, -1.2 if flat else -7.5)
         loc = [15.0 + drift * 4.0, -24.0, under_z]
@@ -898,9 +914,9 @@ def _compute_camera_pose(
         loc[0] *= mirror_x
         tgt[0] *= mirror_x
 
-    # 4-point terrain sightline clearance guard: never clip ground or foreground ridge
+    # 6-point terrain sightline clearance guard: never clip ground or foreground ridge
     loc[2] = max(loc[2], sample_z(loc[0], loc[1]) + 3.6)
-    for s in (0.12, 0.25, 0.40):
+    for s in (0.12, 0.25, 0.40, 0.55, 0.70):
         px = loc[0] + (tgt[0] - loc[0]) * s
         py = loc[1] + (tgt[1] - loc[1]) * s
         ray_z = loc[2] + (tgt[2] - loc[2]) * s
