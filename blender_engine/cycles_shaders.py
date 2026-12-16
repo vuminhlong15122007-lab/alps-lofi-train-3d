@@ -609,6 +609,17 @@ def configure_oil_painting_compositor(
     cnt.links.new(hs.outputs["Image"], comp.inputs["Image"])
 
 
+def _blend_hex(hex_a: str, hex_b: str, t: float) -> str:
+    ha = hex_a.lstrip("#")
+    hb = hex_b.lstrip("#")
+    ra, ga, ba = int(ha[0:2], 16), int(ha[2:4], 16), int(ha[4:6], 16)
+    rb, gb, bb = int(hb[0:2], 16), int(hb[2:4], 16), int(hb[4:6], 16)
+    r = int(round(ra * (1.0 - t) + rb * t))
+    g = int(round(ga * (1.0 - t) + gb * t))
+    b = int(round(ba * (1.0 - t) + bb * t))
+    return f"#{r:02X}{g:02X}{b:02X}"
+
+
 def setup_cycles_render_and_sky(
     scene: bpy.types.Scene,
     mood_id: str,
@@ -616,9 +627,18 @@ def setup_cycles_render_and_sky(
     stroke_size: float = 7.5,
     region_id: str = "swiss_alps_landwasser",
     has_aurora: bool = False,
+    sun_azimuth_offset_deg: float = 0.0,
+    mist_tint_hex: str | None = None,
+    mist_scale: float = 1.0,
 ) -> dict:
     """Configure Cycles, AgX, OIDN, Soft Nishita Sky GI + Oil-Painted Cloud/Aurora Sky & Mist."""
-    preset = CYCLES_MOOD_PRESETS.get(mood_id, CYCLES_MOOD_PRESETS["alpine_noon"])
+    base_preset = CYCLES_MOOD_PRESETS.get(mood_id, CYCLES_MOOD_PRESETS["alpine_noon"])
+    preset = dict(base_preset)
+    if mist_tint_hex and mood_id not in ("starlight_night", "blue_hour"):
+        preset["mist_color"] = _blend_hex(preset["mist_color"], mist_tint_hex, 0.38)
+    m_scale = max(0.55, min(2.0, float(mist_scale)))
+    preset["mist_start"] = float(preset["mist_start"]) * m_scale
+    preset["mist_depth"] = float(preset["mist_depth"]) * m_scale
 
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
@@ -659,7 +679,7 @@ def setup_cycles_render_and_sky(
     sky_node.sun_size = math.radians(10.5)  # Dreamy painterly shadow penumbra
     sky_node.sun_intensity = preset["sun_intensity"]
     sky_node.sun_elevation = math.radians(preset["sun_elev_deg"])
-    sky_node.sun_rotation = math.radians(preset["sun_rot_deg"])
+    sky_node.sun_rotation = math.radians(preset["sun_rot_deg"] + float(sun_azimuth_offset_deg))
     sky_node.air_density = preset["air"]
     sky_node.dust_density = preset["dust"]
     sky_node.ozone_density = preset["ozone"]
@@ -1917,7 +1937,7 @@ def harmonize_imported_materials(
                     processed_mats.add(m.as_pointer())
                     _apply_painterly_brush_finish(m, tint_spread=0.16, bump_strength=0.22)
 
-            elif kind in ("world_flora", "world_landmark"):
+            elif kind in ("world_flora", "world_landmark", "prop_boat", "desert_station", "prop_crossing_gate"):
                 cur_em = bsdf.inputs["Emission Strength"].default_value if "Emission Strength" in bsdf.inputs else 0.0
                 if cur_em > 0.1:
                     bsdf.inputs["Emission Strength"].default_value = max(0.28, window_emission)
@@ -1929,7 +1949,9 @@ def harmonize_imported_materials(
                         if "Specular IOR Level" in bsdf.inputs:
                             bsdf.inputs["Specular IOR Level"].default_value = 0.18
                     else:
-                        _apply_painterly_brush_finish(m, tint_spread=0.16, bump_strength=0.22)
+                        spread = 0.14 if kind in ("prop_boat", "desert_station", "prop_crossing_gate") else 0.16
+                        bump = 0.18 if kind == "prop_boat" else 0.22
+                        _apply_painterly_brush_finish(m, tint_spread=spread, bump_strength=bump)
 
             elif kind in ("train", "village"):
                 cur_em = bsdf.inputs["Emission Strength"].default_value if "Emission Strength" in bsdf.inputs else 0.0

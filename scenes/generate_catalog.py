@@ -1,352 +1,23 @@
 #!/usr/bin/env python3
-"""Procedural generator for 1,200 unique Alpine Lofi Steam Train 3D scenes.
+"""Procedural generator for 1,200 Authentic Global Railway Cinema 3D scenes (Core v4.0).
 
-Combines 12 Swiss/Austrian Alpine regions x 10 railway/viaduct topologies x
-10 atmospheric lighting/weather moods and 10 cinematic camera choreographies.
-Scene #0001 is engineered as the direct 10x Hero Remaster of the reference
-7-arch Alpine gorge viaduct scene (with curved/carved limestone arches, waterfall,
-snow peaks, 12+ flora species, Swiss chalets, billowing steam, kinematic wheels,
-warm glowing coach windows, and subtle telephoto dolly/drift).
+Uses 12 countries x 5 geographically authentic sub-locations (60 chapters) from
+blender_engine/world_atlas.py, combined with climate-locked moods, layout-safe
+cinematography, mirrored geography variation, varied train timing & sun angles.
+Scene #0001 preserves the signature 7-arch Swiss Landwasser Alps hero diorama.
 """
 from __future__ import annotations
 
 import hashlib
 import json
 from pathlib import Path
+import sys
 
-REGIONS = [
-    {
-        "id": "swiss_alps_landwasser",
-        "country": "Switzerland",
-        "title": "Switzerland: Alps & Matterhorn",
-        "hero_mood": "alpine_noon",
-        "hero_layout": "grand_viaduct",
-        "hero_camera": "telephoto_viaduct_drift",
-        "train_livery": "swiss_crimson",
-        "has_aurora": False,
-        "canyon_depth": 25.0,
-        "ridge_height": 68.0,
-        "snowline": 44.0,
-        "larch_ratio": 0.25,
-        "snow_trees": 0.05,
-        "village_density": 0.45,
-        "has_river": True,
-        "has_lake": False,
-        "has_waterfall": True,
-    },
-    {
-        "id": "japan_fuji_sakura",
-        "country": "Japan",
-        "title": "Japan: Mt. Fuji & Kyoto Sakura",
-        "hero_mood": "spring_meadow",
-        "hero_layout": "ground_level_meadow_valley",
-        "hero_camera": "three_quarter_hero_approach",
-        "train_livery": "japan_emerald_sakura",
-        "has_aurora": False,
-        "canyon_depth": 21.0,
-        "ridge_height": 66.0,
-        "snowline": 40.0,
-        "larch_ratio": 0.20,
-        "snow_trees": 0.0,
-        "village_density": 0.65,
-        "has_river": True,
-        "has_lake": True,
-        "has_waterfall": True,
-    },
-    {
-        "id": "vietnam_haivan_terrace",
-        "country": "Vietnam",
-        "title": "Vietnam: Hai Van Pass & Golden Terraces",
-        "hero_mood": "golden_hour",
-        "hero_layout": "coastal_cliff_causeway",
-        "hero_camera": "aerial_birdseye_sweep",
-        "train_livery": "vietnam_coastal_navy",
-        "has_aurora": False,
-        "canyon_depth": 22.0,
-        "ridge_height": 62.0,
-        "snowline": 95.0,
-        "larch_ratio": 0.0,
-        "snow_trees": 0.0,
-        "village_density": 0.60,
-        "has_river": True,
-        "has_lake": True,
-        "has_waterfall": True,
-    },
-    {
-        "id": "scotland_glenfinnan",
-        "country": "Scotland",
-        "title": "Scotland: Glenfinnan Viaduct & Highlands",
-        "hero_mood": "misty_dawn",
-        "hero_layout": "sweeping_curved_viaduct",
-        "hero_camera": "foreground_framed_parallax",
-        "train_livery": "scotland_royal_scarlet",
-        "has_aurora": False,
-        "canyon_depth": 20.0,
-        "ridge_height": 58.0,
-        "snowline": 65.0,
-        "larch_ratio": 0.15,
-        "snow_trees": 0.0,
-        "village_density": 0.45,
-        "has_river": True,
-        "has_lake": True,
-        "has_waterfall": True,
-    },
-    {
-        "id": "norway_flam_fjord",
-        "country": "Norway",
-        "title": "Norway: Flam Fjord & Aurora Waterfalls",
-        "hero_mood": "blue_hour",
-        "hero_layout": "mountain_tunnel_ledge",
-        "hero_camera": "tunnel_emergence_dramatic",
-        "train_livery": "nordic_polar_blue",
-        "has_aurora": True,
-        "canyon_depth": 26.0,
-        "ridge_height": 76.0,
-        "snowline": 36.0,
-        "larch_ratio": 0.12,
-        "snow_trees": 0.15,
-        "village_density": 0.60,
-        "has_river": True,
-        "has_lake": True,
-        "has_waterfall": True,
-    },
-    {
-        "id": "usa_grand_canyon",
-        "country": "USA",
-        "title": "USA: Grand Canyon Red-Rock Gorge",
-        "hero_mood": "golden_hour",
-        "hero_layout": "canyon_steel_truss_bridge",
-        "hero_camera": "low_angle_monumental_up",
-        "train_livery": "western_iron_copper",
-        "has_aurora": False,
-        "canyon_depth": 27.0,
-        "ridge_height": 64.0,
-        "snowline": 120.0,
-        "larch_ratio": 0.0,
-        "snow_trees": 0.0,
-        "village_density": 0.25,
-        "has_river": True,
-        "has_lake": False,
-        "has_waterfall": False,
-    },
-    {
-        "id": "italy_amalfi_tuscany",
-        "country": "Italy",
-        "title": "Italy: Amalfi Coast & Tuscany Hills",
-        "hero_mood": "alpine_noon",
-        "hero_layout": "coastal_cliff_causeway",
-        "hero_camera": "coastal_water_reflection",
-        "train_livery": "mediterranean_teal_cream",
-        "has_aurora": False,
-        "canyon_depth": 22.0,
-        "ridge_height": 52.0,
-        "snowline": 120.0,
-        "larch_ratio": 0.10,
-        "snow_trees": 0.0,
-        "village_density": 0.85,
-        "has_river": False,
-        "has_lake": True,
-        "has_waterfall": False,
-    },
-    {
-        "id": "greece_santorini_aegean",
-        "country": "Greece",
-        "title": "Greece: Santorini Blue Domes & Aegean Sea",
-        "hero_mood": "emerald_lake",
-        "hero_layout": "village_station_crossing",
-        "hero_camera": "village_harbor_street_view",
-        "train_livery": "mediterranean_teal_cream",
-        "has_aurora": False,
-        "canyon_depth": 24.0,
-        "ridge_height": 50.0,
-        "snowline": 120.0,
-        "larch_ratio": 0.0,
-        "snow_trees": 0.0,
-        "village_density": 0.90,
-        "has_river": False,
-        "has_lake": True,
-        "has_waterfall": False,
-    },
-    {
-        "id": "egypt_sahara_oasis",
-        "country": "Egypt",
-        "title": "Egypt: Sahara Dunes, Oasis & Pyramids",
-        "hero_mood": "golden_hour",
-        "hero_layout": "ground_level_meadow_valley",
-        "hero_camera": "panoramic_wide_horizon",
-        "train_livery": "desert_olive_brass",
-        "has_aurora": False,
-        "canyon_depth": 17.0,
-        "ridge_height": 42.0,
-        "snowline": 140.0,
-        "larch_ratio": 0.0,
-        "snow_trees": 0.0,
-        "village_density": 0.45,
-        "has_river": True,
-        "has_lake": True,
-        "has_waterfall": False,
-    },
-    {
-        "id": "china_guilin_karst",
-        "country": "China",
-        "title": "China: Guilin Misty Karst & Jade River",
-        "hero_mood": "misty_dawn",
-        "hero_layout": "coastal_cliff_causeway",
-        "hero_camera": "coastal_water_reflection",
-        "train_livery": "desert_olive_brass",
-        "has_aurora": False,
-        "canyon_depth": 20.0,
-        "ridge_height": 78.0,
-        "snowline": 120.0,
-        "larch_ratio": 0.0,
-        "snow_trees": 0.0,
-        "village_density": 0.55,
-        "has_river": True,
-        "has_lake": False,
-        "has_waterfall": True,
-    },
-    {
-        "id": "siberia_aurora_birch",
-        "country": "Siberia",
-        "title": "Siberia: Frozen Birch Forest & Aurora",
-        "hero_mood": "snowy_dusk",
-        "hero_layout": "ground_level_meadow_valley",
-        "hero_camera": "rear_three_quarter_departure",
-        "train_livery": "nordic_polar_blue",
-        "has_aurora": True,
-        "canyon_depth": 19.0,
-        "ridge_height": 60.0,
-        "snowline": 2.0,
-        "larch_ratio": 0.05,
-        "snow_trees": 0.95,
-        "village_density": 0.35,
-        "has_river": True,
-        "has_lake": True,
-        "has_waterfall": False,
-    },
-    {
-        "id": "peru_andes_machupicchu",
-        "country": "Peru",
-        "title": "Peru: Andes Cloud Peaks & Inca Terraces",
-        "hero_mood": "spring_meadow",
-        "hero_layout": "canyon_steel_truss_bridge",
-        "hero_camera": "aerial_birdseye_sweep",
-        "train_livery": "western_iron_copper",
-        "has_aurora": False,
-        "canyon_depth": 26.0,
-        "ridge_height": 82.0,
-        "snowline": 58.0,
-        "larch_ratio": 0.0,
-        "snow_trees": 0.0,
-        "village_density": 0.65,
-        "has_river": True,
-        "has_lake": False,
-        "has_waterfall": True,
-    },
-]
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
-TOPOLOGIES = [
-    {
-        "id": "grand_gorge_viaduct_7arch",
-        "stage_layout": "grand_viaduct",
-        "bridge_type": "stone_viaduct",
-        "arch_count": 7,
-        "curve_radius": 0.0,
-        "left_tunnel": True,
-        "right_tunnel": True,
-        "has_station": False,
-    },
-    {
-        "id": "curved_cliff_viaduct_7arch",
-        "stage_layout": "sweeping_curved_viaduct",
-        "bridge_type": "stone_viaduct",
-        "arch_count": 7,
-        "curve_radius": 165.0,
-        "left_tunnel": False,
-        "right_tunnel": True,
-        "has_station": False,
-    },
-    {
-        "id": "steel_truss_canyon_span",
-        "stage_layout": "canyon_steel_truss_bridge",
-        "bridge_type": "steel_truss_combo",
-        "arch_count": 5,
-        "curve_radius": 0.0,
-        "left_tunnel": True,
-        "right_tunnel": False,
-        "has_station": False,
-    },
-    {
-        "id": "ground_level_meadow_crossing",
-        "stage_layout": "ground_level_meadow_valley",
-        "bridge_type": "ground_embankment",
-        "arch_count": 5,
-        "curve_radius": 195.0,
-        "left_tunnel": False,
-        "right_tunnel": False,
-        "has_station": False,
-    },
-    {
-        "id": "coastal_cliff_seawall",
-        "stage_layout": "coastal_cliff_causeway",
-        "bridge_type": "coastal_seawall",
-        "arch_count": 6,
-        "curve_radius": 210.0,
-        "left_tunnel": False,
-        "right_tunnel": True,
-        "has_station": False,
-    },
-    {
-        "id": "s_curve_valley_embankment",
-        "stage_layout": "ground_level_meadow_valley",
-        "bridge_type": "ground_embankment",
-        "arch_count": 6,
-        "curve_radius": -185.0,
-        "left_tunnel": False,
-        "right_tunnel": False,
-        "has_station": False,
-    },
-    {
-        "id": "village_station_terrace",
-        "stage_layout": "village_station_crossing",
-        "bridge_type": "village_terrace",
-        "arch_count": 6,
-        "curve_radius": 240.0,
-        "left_tunnel": False,
-        "right_tunnel": True,
-        "has_station": True,
-    },
-    {
-        "id": "mountain_tunnel_waterfall_ledge",
-        "stage_layout": "mountain_tunnel_ledge",
-        "bridge_type": "stone_viaduct",
-        "arch_count": 4,
-        "curve_radius": 175.0,
-        "left_tunnel": True,
-        "right_tunnel": False,
-        "has_station": False,
-    },
-    {
-        "id": "covered_timber_canyon_bridge",
-        "stage_layout": "canyon_steel_truss_bridge",
-        "bridge_type": "covered_timber_combo",
-        "arch_count": 5,
-        "curve_radius": -175.0,
-        "left_tunnel": True,
-        "right_tunnel": True,
-        "has_station": False,
-    },
-    {
-        "id": "panoramic_bay_promenade",
-        "stage_layout": "coastal_cliff_causeway",
-        "bridge_type": "coastal_seawall",
-        "arch_count": 7,
-        "curve_radius": -210.0,
-        "left_tunnel": False,
-        "right_tunnel": False,
-        "has_station": True,
-    },
-]
+from blender_engine.world_atlas import WORLD_ATLAS, get_allowed_cameras  # noqa: E402
 
 MOODS = [
     {
@@ -481,19 +152,6 @@ MOODS = [
     },
 ]
 
-CAMERA_MODES = [
-    "telephoto_viaduct_drift",
-    "three_quarter_hero_approach",
-    "low_angle_monumental_up",
-    "aerial_birdseye_sweep",
-    "rear_three_quarter_departure",
-    "foreground_framed_parallax",
-    "coastal_water_reflection",
-    "tunnel_emergence_dramatic",
-    "village_harbor_street_view",
-    "panoramic_wide_horizon",
-]
-
 COACH_POOL = [
     "coach_green_1st",
     "coach_ochre_2nd",
@@ -502,6 +160,29 @@ COACH_POOL = [
     "coach_red_baggage",
 ]
 
+SUN_AZIMUTH_VARIATIONS = [-38.0, -22.0, -10.0, 0.0, 14.0, 28.0, 42.0]
+STILL_T_VARIATIONS = [0.28, 0.36, 0.44, 0.52, 0.60]
+
+REGION_EXPORT_KEYS = (
+    "id",
+    "country",
+    "title",
+    "hero_mood",
+    "hero_layout",
+    "hero_camera",
+    "train_livery",
+    "has_aurora",
+    "canyon_depth",
+    "ridge_height",
+    "snowline",
+    "larch_ratio",
+    "snow_trees",
+    "village_density",
+    "has_river",
+    "has_lake",
+    "has_waterfall",
+)
+
 
 def _det_int(key: str, mod: int) -> int:
     digest = hashlib.sha256(key.encode("utf-8")).digest()
@@ -509,74 +190,151 @@ def _det_int(key: str, mod: int) -> int:
 
 
 def generate_catalog() -> list[dict]:
+    mood_by_id = {m["id"]: m for m in MOODS}
     scenes: list[dict] = []
     idx = 0
-    for r_idx, region in enumerate(REGIONS):
-        hero_layout = region["hero_layout"]
-        t_rot = next((i for i, t in enumerate(TOPOLOGIES) if t["stage_layout"] == hero_layout), 0)
-        ordered_topos = TOPOLOGIES[t_rot:] + TOPOLOGIES[:t_rot]
 
-        hero_mood = region["hero_mood"]
-        m_rot = next((i for i, m in enumerate(MOODS) if m["id"] == hero_mood), 0)
-        ordered_moods = MOODS[m_rot:] + MOODS[:m_rot]
+    for r_idx, region_profile in enumerate(WORLD_ATLAS):
+        region_dict = {k: region_profile[k] for k in REGION_EXPORT_KEYS}
+        sub_locs = region_profile["sub_locations"]
+        hero_mood = region_profile["hero_mood"]
+        allowed_mood_ids = [hero_mood] + [
+            m_id for m_id in region_profile["allowed_moods"]
+            if m_id != hero_mood and m_id in mood_by_id
+        ]
 
-        for t_idx, topo in enumerate(ordered_topos):
-            for m_idx, mood in enumerate(ordered_moods):
-                idx += 1
-                scene_id = f"scene_{idx:04d}"
-                seed = 10000 + idx * 37 + _det_int(scene_id, 31)
-                cam_mode = CAMERA_MODES[(idx - 1 + r_idx * 3 + t_idx) % len(CAMERA_MODES)]
-                coach_count = 4 + (_det_int(scene_id + ":coaches", 3) % 2)  # 4 or 5 coaches
-                rot_shift = _det_int(scene_id + ":order", len(COACH_POOL))
+        for local_idx in range(100):
+            idx += 1
+            scene_id = f"scene_{idx:04d}"
+            seed = 10000 + idx * 37 + _det_int(scene_id, 31)
+
+            # Distribute all 5 sub-locations evenly per 25-scene block, shifting mid-shard start so hero videos differ
+            sub_idx = (local_idx + 2 * ((local_idx % 50) // 25)) % len(sub_locs)
+            sub_loc = sub_locs[sub_idx]
+
+            # Climate-locked mood selection
+            if local_idx == 0:
+                mood_id = hero_mood
+            else:
+                m_slot = (local_idx // len(sub_locs) + sub_idx * 2 + _det_int(scene_id + ":m", len(allowed_mood_ids))) % len(allowed_mood_ids)
+                mood_id = allowed_mood_ids[m_slot]
+            mood = mood_by_id[mood_id]
+
+            # Layout-safe camera selection
+            allowed_cams = get_allowed_cameras(sub_loc)
+            in_shard_idx = local_idx % 50
+            if local_idx == 0:
+                cam_mode = region_profile["hero_camera"]
+                if cam_mode not in allowed_cams:
+                    cam_mode = sub_loc["hero_camera"]
+            elif in_shard_idx < 5:
+                cam_mode = sub_loc["hero_camera"]
+            elif in_shard_idx < 10:
+                alt_cams = [c for c in allowed_cams if c != sub_loc["hero_camera"]] or allowed_cams
+                cam_mode = alt_cams[(sub_idx + r_idx) % len(alt_cams)]
+            else:
+                cam_mode = allowed_cams[(local_idx // 5 + sub_idx * 3 + _det_int(scene_id + ":cam", len(allowed_cams))) % len(allowed_cams)]
+
+            # Geographic flip, solar azimuth angle & still train progression
+            if local_idx == 0 or local_idx < 5 or (50 <= local_idx < 55):
+                mirror_x = False
+            elif 55 <= local_idx < 60:
+                mirror_x = True
+            else:
+                mirror_x = bool(_det_int(scene_id + ":mir", 2))
+
+            if local_idx == 0:
+                sun_azimuth_offset_deg = 0.0
+                still_t_norm = 0.45
+                direction = "L2R"
+            else:
+                sun_azimuth_offset_deg = SUN_AZIMUTH_VARIATIONS[_det_int(scene_id + ":sun", len(SUN_AZIMUTH_VARIATIONS))]
+                still_t_norm = STILL_T_VARIATIONS[_det_int(scene_id + ":tn", len(STILL_T_VARIATIONS))]
+                direction = "L2R" if (_det_int(scene_id + ":dir", 4) != 0) else "R2L"
+
+            # Cohesive coach roster (4-5 heritage coaches)
+            if idx == 1:
                 coaches = [
-                    COACH_POOL[(rot_shift + c) % len(COACH_POOL)]
-                    for c in range(coach_count)
+                    "coach_green_1st",
+                    "coach_ochre_2nd",
+                    "coach_terracotta_bistro",
+                    "coach_teal_panorama",
                 ]
-                direction = "L2R" if (idx % 4 != 0) else "R2L"
-                if (idx - 1) % 100 == 0:
-                    cam_mode = region["hero_camera"]
-                    direction = "L2R"
-                if idx == 1:
-                    coaches = [
-                        "coach_green_1st",
-                        "coach_ochre_2nd",
-                        "coach_terracotta_bistro",
-                        "coach_teal_panorama",
-                    ]
-                bpm = 70 + (_det_int(scene_id + ":bpm", 9))
-                shard_id = ((idx - 1) // 50) + 1  # 24 shards x 50 scenes = 1,200 scenes
+            else:
+                coach_count = 4 + (_det_int(scene_id + ":coaches", 3) % 2)
+                rot_shift = _det_int(scene_id + ":order", len(COACH_POOL))
+                coaches = [COACH_POOL[(rot_shift + c) % len(COACH_POOL)] for c in range(coach_count)]
 
-                scenes.append(
-                    {
-                        "scene_id": scene_id,
-                        "index": idx,
-                        "shard_id": shard_id,
-                        "seed": seed,
-                        "title": f"{region['title']} — {topo['id'].replace('_', ' ').title()} ({mood['id'].replace('_', ' ').title()})",
-                        "region": region,
-                        "topology": topo,
-                        "mood": mood,
-                        "camera": {
-                            "mode": cam_mode,
-                            "fov_deg": 35.0 if "telephoto" in cam_mode else 44.0,
-                        },
-                        "consist": {
-                            "locomotive": "loco_steam_rhb",
-                            "tender": "tender_coal_rhb",
-                            "coaches": coaches,
-                            "livery": region["train_livery"],
-                            "direction": direction,
-                            "speed_mps": round(5.6 + (_det_int(scene_id + ":spd", 18) * 0.1), 2),
-                        },
-                        "audio": {
-                            "mood": mood["audio_mood"],
-                            "bpm": bpm,
-                            "has_whistle": (idx % 3 != 2),
-                            "has_waterfall": bool(region["has_waterfall"]),
-                        },
-                        "duration_sec": 24.0,
-                    }
-                )
+            # Swapping left/right tunnels & negating curve radius keeps mirrored terrain/rail geometry aligned
+            left_tun = bool(sub_loc["right_tunnel"] if mirror_x else sub_loc["left_tunnel"])
+            right_tun = bool(sub_loc["left_tunnel"] if mirror_x else sub_loc["right_tunnel"])
+            curve_r = float(-sub_loc["curve_radius"] if mirror_x else sub_loc["curve_radius"])
+
+            topo_dict = {
+                "id": sub_loc["id"],
+                "name": sub_loc["title"],
+                "stage_layout": sub_loc["stage_layout"],
+                "bridge_type": sub_loc["bridge_type"],
+                "arch_count": int(sub_loc["arch_count"]),
+                "curve_radius": curve_r,
+                "left_tunnel": left_tun,
+                "right_tunnel": right_tun,
+                "has_station": bool(sub_loc.get("has_station", False)),
+                "has_crossing_gate": bool(sub_loc.get("has_crossing_gate", False)),
+                "mirror_x": mirror_x,
+            }
+
+            sub_meta = {
+                "id": sub_loc["id"],
+                "title": sub_loc["title"],
+                "stage_layout": sub_loc["stage_layout"],
+                "bridge_type": sub_loc["bridge_type"],
+                "has_station": bool(sub_loc.get("has_station", False)),
+                "has_crossing_gate": bool(sub_loc.get("has_crossing_gate", False)),
+                "has_oasis": bool(sub_loc.get("has_oasis", False)),
+                "has_chalets": bool(sub_loc.get("has_chalets", region_profile["id"] in ("swiss_alps_landwasser", "scotland_glenfinnan"))),
+                "flora_density": float(sub_loc.get("flora_density", 1.0)),
+                "water_boats": int(sub_loc.get("water_boats", 0)),
+            }
+
+            bpm = 70 + _det_int(scene_id + ":bpm", 9)
+            shard_id = ((idx - 1) // 50) + 1
+
+            scenes.append(
+                {
+                    "scene_id": scene_id,
+                    "index": idx,
+                    "shard_id": shard_id,
+                    "seed": seed,
+                    "title": f"{region_dict['title']} — {sub_loc['title']} ({mood['id'].replace('_', ' ').title()})",
+                    "mirror_x": mirror_x,
+                    "sun_azimuth_offset_deg": sun_azimuth_offset_deg,
+                    "region": region_dict,
+                    "sub_location": sub_meta,
+                    "topology": topo_dict,
+                    "mood": mood,
+                    "camera": {
+                        "mode": cam_mode,
+                        "fov_deg": 35.0 if "telephoto" in cam_mode else 44.0,
+                    },
+                    "consist": {
+                        "locomotive": "loco_steam_rhb",
+                        "tender": "tender_coal_rhb",
+                        "coaches": coaches,
+                        "livery": region_profile["train_livery"],
+                        "direction": direction,
+                        "speed_mps": round(5.6 + (_det_int(scene_id + ":spd", 18) * 0.1), 2),
+                        "still_t_norm": still_t_norm,
+                    },
+                    "audio": {
+                        "mood": mood["audio_mood"],
+                        "bpm": bpm,
+                        "has_whistle": (idx % 3 != 2),
+                        "has_waterfall": bool(region_profile["has_waterfall"]),
+                    },
+                    "duration_sec": 24.0,
+                }
+            )
     return scenes
 
 
@@ -587,7 +345,7 @@ def main():
         json.dumps(
             {
                 "studio": "World Lofi Train 3D Oil-Painting Studio",
-                "version": "3.0.0",
+                "version": "4.0.0",
                 "total_scenes": len(scenes),
                 "total_shards": 24,
                 "scenes_per_shard": 50,
@@ -597,7 +355,7 @@ def main():
         ),
         encoding="utf-8",
     )
-    print(f"[generate_catalog] Generated {len(scenes)} diverse World Tour scenes -> {out_path}")
+    print(f"[generate_catalog] Generated {len(scenes)} Authentic Global Railway Cinema (Core v4.0) scenes -> {out_path}")
 
 
 if __name__ == "__main__":

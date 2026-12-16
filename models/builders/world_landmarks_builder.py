@@ -234,48 +234,68 @@ def build_landmark_japanese_pagoda():
 def build_tree_tropical_palm():
     reset_scene()
     root = create_empty("tree_tropical_palm")
-    bark = mat_hex("PalmBark", "#6E523A", 0.86)
-    frond_dark = mat_hex("PalmFrondDark", "#2A572A", 0.78)
-    frond_sun = mat_hex("PalmFrondSun", "#4D7C39", 0.78)
-    coco = mat_hex("Coconut", "#4B3222", 0.72)
+    bark = mat_hex("PalmBark", "#6E523A", 0.88)
+    frond_dark = mat_hex("PalmFrondDark", "#2A572A", 0.80)
+    frond_sun = mat_hex("PalmFrondSun", "#4D7C39", 0.80)
+    coco = mat_hex("Coconut", "#4B3222", 0.76)
+
+    # Buried root flare to z=-1.2m so palms never float on coastal/dune slopes
+    root_cone = make_cone("PalmRoot", 0.56, 0.34, 1.35, 10, (0.0, 0.0, -0.58), (0.0, 0.0, 0.0), bark, root)
+    set_shading(root_cone, smooth=True)
 
     cx, cy, cz = 0.0, 0.0, 0.0
-    for seg in range(7):
-        t = seg / 6.0
-        r_b = 0.34 * (1.0 - t * 0.45)
-        r_t = 0.34 * (1.0 - (t + 1.0 / 6.0) * 0.45)
-        h = 1.22
-        tilt = 0.06 + t * 0.06
+    for seg in range(9):
+        t = seg / 8.0
+        r_b = 0.34 * (1.0 - t * 0.48)
+        r_t = 0.34 * (1.0 - (t + 1.0 / 8.0) * 0.48)
+        h = 1.02
+        tilt = 0.04 + t * 0.08
         nx = cx + math.sin(tilt) * h * 0.5
         nz = cz + math.cos(tilt) * h * 0.5
-        make_cone(f"PalmSeg_{seg}", r_b, max(0.12, r_t), h * 1.05, 9, (nx, cy, nz), (0, tilt, 0), bark, root)
+        seg_obj = make_cone(f"PalmSeg_{seg}", r_b, max(0.11, r_t), h * 1.08, 10, (nx, cy, nz), (0, tilt, 0), bark, root)
+        set_shading(seg_obj, smooth=True)
         cx += math.sin(tilt) * h
         cz += math.cos(tilt) * h
 
     for ci in range(4):
-        ang = ci * math.tau * 0.25
-        make_icosphere(f"Coconut_{ci}", 0.24, 1, (1, 1, 1.15), (cx + math.cos(ang) * 0.28, cy + math.sin(ang) * 0.28, cz - 0.25), (0, 0, 0), coco, root)
+        ang = ci * math.tau * 0.25 + 0.35
+        make_icosphere(
+            f"Coconut_{ci}",
+            0.22,
+            1,
+            (1, 1, 1.15),
+            (cx + math.cos(ang) * 0.26, cy + math.sin(ang) * 0.26, cz - 0.22),
+            (0, 0, 0),
+            coco,
+            root,
+        )
 
-    # 12 arching sculpted palm frond blades
-    for fi in range(12):
-        yaw = fi * (math.tau / 12.0) + (0.18 if fi % 2 else 0.0)
-        pitch = 0.22 if fi % 3 == 0 else (0.48 if fi % 3 == 1 else -0.18)
+    # 14 graceful 5-segment tapering arching palm fronds (continuous organic curve)
+    for fi in range(14):
+        yaw = fi * (math.tau / 14.0) + (0.14 if fi % 2 else -0.06)
+        arch_lift = 0.34 if fi % 3 == 0 else (0.52 if fi % 3 == 1 else 0.16)
         mat = frond_sun if fi % 2 == 0 else frond_dark
-        for step in range(3):
-            dist = 0.85 + step * 1.15
-            droop = -step * 0.36 + pitch * step * 0.4
-            fx = cx + math.cos(yaw) * dist
-            fy = cy + math.sin(yaw) * dist
-            fz = cz + 0.35 + droop
+        fx, fy, fz = cx, cy, cz + 0.16
+        seg_l = 0.88
+        for step in range(5):
+            pitch = -arch_lift + step * 0.26
+            dir_x = math.cos(pitch) * math.cos(yaw)
+            dir_y = math.cos(pitch) * math.sin(yaw)
+            dir_z = -math.sin(pitch)
+            mid = (fx + dir_x * seg_l * 0.5, fy + dir_y * seg_l * 0.5, fz + dir_z * seg_l * 0.5)
+            w = 0.58 - step * 0.105
             make_box(
                 f"Frond_{fi}_{step}",
-                (1.25 - step * 0.18, 0.65 - step * 0.14, 0.08),
-                (fx, fy, fz),
-                (0, 0.25 * step - pitch * 0.35, yaw),
+                (seg_l * 1.08, max(0.14, w), 0.055),
+                mid,
+                (0.0, pitch, yaw),
                 mat,
                 root,
-                0.01,
+                0.012,
             )
+            fx += dir_x * seg_l
+            fy += dir_y * seg_l
+            fz += dir_z * seg_l
     return _export(root, "tree_tropical_palm")
 
 
@@ -601,39 +621,63 @@ def build_landmark_greek_windmill():
 def build_landmark_pyramid_giza():
     reset_scene()
     root = create_empty("landmark_pyramid_giza")
-    limestone = mat_hex("GizaLimestone", "#D7B57A", 0.88)
-    strata = mat_hex("GizaStrata", "#BA9256", 0.90)
-    capstone = mat_hex("GizaCapstone", "#EFE0B8", 0.72)
+    limestone = mat_hex("GizaLimestone", "#D7B57A", 0.90)
+    strata = mat_hex("GizaStrata", "#BA9256", 0.92)
+    capstone = mat_hex("GizaCapstone", "#EFE0B8", 0.76)
 
-    # Stepped Giza Pyramid ~40m base x ~28m tall so silhouette reads monumentally on oil canvas
-    tiers = 8
-    base_half = 20.0
-    total_h = 27.5
-    tier_h = total_h / tiers
-    for t in range(tiers):
-        frac = 1.0 - (t / tiers)
-        w = base_half * 2.0 * frac
-        mat = limestone if t % 2 == 0 else strata
-        make_box(f"Tier_{t}", (w, w, tier_h * 1.02), (0, 0, (t + 0.5) * tier_h), (0, 0, 0), mat, root, 0.08)
-    make_cone("ApexCap", 3.5, 0.1, 3.8, 4, (0, 0, total_h + 1.1), (0, 0, math.pi * 0.25), capstone, root)
+    # True 51.8-deg monumental Giza Pyramid (~52m base x ~33m tall) + subtle weathered limestone courses
+    base_half = 26.0
+    total_h = 33.0
+    core_r1 = base_half * math.sqrt(2.0)  # 36.77m circumradius -> 52m side width
+    core_r2 = 2.2
+    make_cone("PyramidCore", core_r1, core_r2, total_h, 4, (0, 0, total_h * 0.5), (0, 0, math.pi * 0.25), limestone, root)
+
+    # 12 subtle thin weathered limestone courses along slope for authentic painterly light/shadow bands
+    for s_i in range(12):
+        cz = (s_i + 0.5) * (total_h / 13.0)
+        frac = 1.0 - (cz / total_h) * (1.0 - (core_r2 / core_r1))
+        w = base_half * 2.0 * frac + 0.34
+        make_box(f"Course_{s_i:02d}", (w, w, 0.38), (0, 0, cz), (0, 0, 0), strata, root, 0.04)
+
+    # Deep buried sandstone plinth so pyramid anchors seamlessly on dunes or slopes
+    make_box("BasePlinth", (58.0, 58.0, 14.0), (0, 0, -6.9), (0, 0, 0), strata, root, 0.08)
+    make_cone("ApexCap", core_r2, 0.08, 2.5, 4, (0, 0, total_h + 1.2), (0, 0, math.pi * 0.25), capstone, root)
     return _export(root, "landmark_pyramid_giza")
 
 
 def build_landmark_desert_kasbah():
     reset_scene()
     root = create_empty("landmark_desert_kasbah")
-    ochre = mat_hex("KasbahClay", "#C58C56", 0.88)
-    dark_clay = mat_hex("KasbahTrim", "#9B683D", 0.88)
-    win = mat_hex("KasbahWin", "#FFB85E", 0.45, emission_hex="#FFB85E", emission_strength=1.2)
+    ochre = mat_hex("KasbahClay", "#C58C56", 0.90)
+    dark_clay = mat_hex("KasbahTrim", "#9B683D", 0.90)
+    timber = mat_hex("KasbahTimber", "#5A3D28", 0.88)
+    door_dark = mat_hex("KasbahDoor", "#2B1E16", 0.90)
+    win = mat_hex("KasbahWin", "#FFB85E", 0.45, emission_hex="#FFB85E", emission_strength=1.35)
 
     make_box("FortCore", (8.8, 7.6, 7.2), (0, 0, 3.6), (0, 0, 0), ochre, root, 0.04)
+    make_box("FortPlinth", (9.4, 8.2, 8.6), (0, 0, -4.2), (0, 0, 0), dark_clay, root, 0.04)
+    make_box("RoofTerrace", (8.2, 7.0, 0.3), (0, 0, 7.25), (0, 0, 0), dark_clay, root, 0.02)
+
     for tx in (-4.4, 4.4):
         for ty in (-3.8, 3.8):
             make_cone(f"CornerTower_{tx}_{ty}", 1.55, 1.18, 11.2, 4, (tx, ty, 5.6), (0, 0, math.pi * 0.25), ochre, root)
-            make_box(f"TowerCrown_{tx}_{ty}", (2.1, 2.1, 0.7), (tx, ty, 11.4), (0, 0, 0), dark_clay, root, 0.02)
-    make_box("EntryArch", (1.8, 0.45, 2.9), (0, -3.85, 1.45), (0, 0, 0), dark_clay, root, 0.02)
-    for wx in (-2.0, 2.0):
-        make_box(f"KWin_{wx}", (0.55, 0.2, 0.85), (wx, -3.82, 5.2), (0, 0, 0), win, root, 0.01)
+            make_cone(f"TowerPlinth_{tx}_{ty}", 1.78, 1.55, 8.6, 4, (tx, ty, -4.2), (0, 0, math.pi * 0.25), dark_clay, root)
+            make_box(f"TowerCrown_{tx}_{ty}", (2.15, 2.15, 0.72), (tx, ty, 11.4), (0, 0, 0), dark_clay, root, 0.02)
+
+    # Crenelated parapet merlons along front & back roofline
+    for mx in (-2.4, -0.8, 0.8, 2.4):
+        for sy, mtag in ((-3.65, "F"), (3.65, "B")):
+            make_box(f"Merlon_{mtag}_{mx}", (0.72, 0.42, 0.78), (mx, sy, 7.55), (0, 0, 0), ochre, root, 0.02)
+
+    # Protruding Sahara timber roof joists along upper earthen wall
+    for jx in (-2.8, -1.7, -0.6, 0.6, 1.7, 2.8):
+        for sy, jtag in ((-3.88, "F"), (3.88, "B")):
+            make_cylinder(f"Beam_{jtag}_{jx}", 0.11, 0.65, 6, (jx, sy, 6.2), (math.pi * 0.5, 0, 0), timber, root, 0.01)
+
+    make_box("EntryArchFrame", (2.1, 0.50, 3.1), (0, -3.84, 1.55), (0, 0, 0), dark_clay, root, 0.03)
+    make_box("EntryRecess", (1.45, 0.30, 2.55), (0, -3.96, 1.28), (0, 0, 0), door_dark, root, 0.02)
+    for wx in (-2.1, 2.1):
+        make_box(f"KWin_{wx}", (0.58, 0.22, 0.88), (wx, -3.82, 5.1), (0, 0, 0), win, root, 0.01)
     return _export(root, "landmark_desert_kasbah")
 
 
@@ -677,6 +721,185 @@ def build_landmark_inca_terrace_ruin():
     return _export(root, "landmark_inca_terrace_ruin")
 
 
+# ---------------------------------------------------------------------------
+# 7. World Storytelling Props (Boats, Rail Crossing Gate, Desert Station)
+# ---------------------------------------------------------------------------
+
+
+def build_prop_felucca_sailboat():
+    reset_scene()
+    root = create_empty("prop_felucca_sailboat")
+    hull_wood = mat_hex("FeluccaWood", "#4E3422", 0.84)
+    deck_wood = mat_hex("FeluccaDeck", "#7D593A", 0.86)
+    mast_wood = mat_hex("FeluccaMast", "#5D422A", 0.82)
+    sail_cream = mat_hex("FeluccaSail", "#F3ECDC", 0.86)
+
+    # Tapered Nile felucca wooden hull (~6.2m long x 1.9m beam, waterline at z=0.0)
+    make_box("HullMid", (3.4, 1.85, 0.85), (0.0, 0.0, 0.12), (0, 0, 0), hull_wood, root, 0.08)
+    make_cone("HullBow", 0.92, 0.10, 1.85, 6, (2.45, 0.0, 0.28), (0.0, math.pi * 0.5 - 0.14, 0.0), hull_wood, root)
+    make_cone("HullStern", 0.90, 0.16, 1.55, 6, (-2.30, 0.0, 0.22), (0.0, -math.pi * 0.5 + 0.10, 0.0), hull_wood, root)
+    make_box("Deck", (3.2, 1.55, 0.10), (0.0, 0.0, 0.52), (0, 0, 0), deck_wood, root, 0.02)
+    for bx in (-0.8, 0.0, 0.8):
+        make_box(f"Bench_{bx}", (0.36, 1.48, 0.12), (bx, 0.0, 0.62), (0, 0, 0), deck_wood, root, 0.02)
+
+    # Vertical mast + sweeping diagonal lateen yard spar aligned along sail luff (A -> B)
+    mast = make_cylinder("Mast", 0.085, 5.6, 10, (0.25, 0.0, 3.25), (0.0, -0.05, 0.0), mast_wood, root, 0.01, smooth=True)
+    set_shading(mast, smooth=True)
+    pt_tack = Vector((-2.40, 0.04, 1.95))
+    pt_peak = Vector((2.25, 0.04, 6.85))
+    pt_clew = Vector((1.85, 0.04, 1.08))
+    spar_vec = pt_peak - pt_tack
+    spar_mid = (pt_tack + pt_peak) * 0.5
+    spar_pitch = math.atan2(spar_vec.x, spar_vec.z)
+    yard = make_cylinder(
+        "LateenYard",
+        0.065,
+        spar_vec.length + 0.35,
+        10,
+        (spar_mid.x, spar_mid.y, spar_mid.z),
+        (0.0, spar_pitch, 0.0),
+        mast_wood,
+        root,
+        0.01,
+        smooth=True,
+    )
+    set_shading(yard, smooth=True)
+
+    # Smooth wind-billowed triangular lateen sail mesh (tack -> luff peak / foot clew)
+    bm = bmesh.new()
+    nu, nv = 10, 8
+    v_tack = bm.verts.new(pt_tack)
+    cols: list[list[bmesh.types.BMVert]] = []
+    for iu in range(1, nu + 1):
+        u = iu / float(nu)
+        col_verts: list[bmesh.types.BMVert] = []
+        foot_pt = pt_tack.lerp(pt_clew, u)
+        luff_pt = pt_tack.lerp(pt_peak, u)
+        for iv in range(nv + 1):
+            v = iv / float(nv)
+            p = foot_pt.lerp(luff_pt, v)
+            camber = 0.42 * math.sin(u * math.pi) * math.sin(v * math.pi)
+            col_verts.append(bm.verts.new((p.x, p.y + camber, p.z)))
+        cols.append(col_verts)
+
+    for iv in range(nv):
+        bm.faces.new((v_tack, cols[0][iv], cols[0][iv + 1]))
+    for iu in range(len(cols) - 1):
+        c0 = cols[iu]
+        c1 = cols[iu + 1]
+        for iv in range(nv):
+            bm.faces.new((c0[iv], c1[iv], c1[iv + 1], c0[iv + 1]))
+
+    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.045)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for f in bm.faces:
+        f.smooth = True
+
+    sail_mesh = bpy.data.meshes.new("FeluccaLateenSailMesh")
+    bm.to_mesh(sail_mesh)
+    bm.free()
+    sail_obj = bpy.data.objects.new("FeluccaLateenSail", sail_mesh)
+    bpy.context.scene.collection.objects.link(sail_obj)
+    assign_material(sail_obj, sail_cream)
+    sail_obj.parent = root
+    return _export(root, "prop_felucca_sailboat")
+
+
+def build_prop_wooden_sampan_boat():
+    reset_scene()
+    root = create_empty("prop_wooden_sampan_boat")
+    teak = mat_hex("SampanTeak", "#463020", 0.86)
+    bamboo_canopy = mat_hex("SampanCanopy", "#9C7C4C", 0.88)
+    lantern_glow = mat_hex("SampanLantern", "#FFB95A", 0.40, emission_hex="#FFB95A", emission_strength=2.1)
+
+    # Upturned wooden river sampan (~5.4m long, waterline z=0.0)
+    make_box("HullBody", (3.2, 1.48, 0.72), (0.0, 0.0, 0.10), (0, 0, 0), teak, root, 0.06)
+    make_cone("SampanBow", 0.72, 0.08, 1.55, 6, (2.22, 0.0, 0.28), (0.0, math.pi * 0.5 - 0.20, 0.0), teak, root)
+    make_cone("SampanStern", 0.70, 0.10, 1.40, 6, (-2.12, 0.0, 0.24), (0.0, -math.pi * 0.5 + 0.16, 0.0), teak, root)
+
+    # Arched woven bamboo tunnel canopy over mid-deck
+    canopy = make_cylinder("BambooCanopy", 0.82, 2.05, 14, (-0.15, 0.0, 0.62), (0.0, math.pi * 0.5, 0.0), bamboo_canopy, root, 0.02, smooth=True)
+    set_shading(canopy, smooth=True)
+    make_cylinder("CanopyRimF", 0.85, 0.12, 14, (0.88, 0.0, 0.62), (0.0, math.pi * 0.5, 0.0), teak, root, 0.01, smooth=True)
+    make_cylinder("CanopyRimB", 0.85, 0.12, 14, (-1.18, 0.0, 0.62), (0.0, math.pi * 0.5, 0.0), teak, root, 0.01, smooth=True)
+
+    # Steering oar + warm bow lantern
+    make_cylinder("SteeringOar", 0.045, 3.2, 8, (-2.1, 0.55, 0.58), (0.28, 0.55, 0.18), teak, root, 0.005)
+    make_cylinder("LanternHook", 0.03, 0.95, 6, (2.25, 0.0, 0.95), (0.0, 0.18, 0.0), teak, root, 0.005)
+    make_icosphere("BowLantern", 0.16, 2, (0.85, 0.85, 1.25), (2.38, 0.0, 1.28), (0, 0, 0), lantern_glow, root)
+    return _export(root, "prop_wooden_sampan_boat")
+
+
+def build_prop_rail_crossing_gate():
+    reset_scene()
+    root = create_empty("prop_rail_crossing_gate")
+    concrete = mat_hex("GateBase", "#8B877E", 0.90)
+    post_white = mat_hex("GateWhite", "#EAE6DC", 0.72)
+    stripe_red = mat_hex("GateRed", "#BA3228", 0.66)
+    iron_dark = mat_hex("GateIron", "#2C2E30", 0.68, metallic=0.35)
+    lamp_red = mat_hex("GateLampRed", "#FF3E2E", 0.35, emission_hex="#FF3E2E", emission_strength=2.4)
+
+    # Concrete footing buried down to z=-0.6m
+    make_box("BasePlinth", (0.72, 0.72, 0.95), (0.0, 0.0, -0.18), (0, 0, 0), concrete, root, 0.03)
+    make_cylinder("MainPost", 0.095, 3.2, 12, (0.0, 0.0, 1.85), (0, 0, 0), iron_dark, root, 0.01, smooth=True)
+    make_box("SwitchBox", (0.34, 0.28, 0.52), (0.0, 0.16, 1.15), (0, 0, 0), iron_dark, root, 0.02)
+
+    # X-shaped railway crossbuck & twin red warning lamps
+    make_box("CrossbuckA", (1.28, 0.06, 0.18), (0.0, -0.10, 3.05), (0, 0.62, 0), post_white, root, 0.01)
+    make_box("CrossbuckB", (1.28, 0.06, 0.18), (0.0, -0.10, 3.05), (0, -0.62, 0), post_white, root, 0.01)
+    make_box("LampCrossArm", (0.95, 0.08, 0.09), (0.0, -0.08, 2.38), (0, 0, 0), iron_dark, root, 0.01)
+    for lx in (-0.38, 0.38):
+        make_cylinder(f"LampHood_{lx}", 0.14, 0.16, 12, (lx, -0.12, 2.38), (math.pi * 0.5, 0, 0), iron_dark, root, 0.01)
+        make_icosphere(f"LampLens_{lx}", 0.10, 1, (1.0, 0.6, 1.0), (lx, -0.20, 2.38), (0, 0, 0), lamp_red, root)
+
+    # Red/white striped barrier arm raised gently at 22 degrees
+    arm_tilt = -0.38
+    for bi in range(6):
+        dist = 0.45 + bi * 0.68
+        ax = math.cos(arm_tilt) * dist
+        az = 1.05 - math.sin(arm_tilt) * dist
+        mat = stripe_red if bi % 2 == 0 else post_white
+        make_box(f"BarrierSeg_{bi}", (0.68, 0.08, 0.12), (ax, -0.15, az), (0.0, arm_tilt, 0.0), mat, root, 0.008)
+    make_box("Counterweight", (0.45, 0.16, 0.24), (-0.42, -0.15, 0.90), (0.0, arm_tilt, 0.0), iron_dark, root, 0.02)
+    return _export(root, "prop_rail_crossing_gate")
+
+
+def build_prop_desert_station_arch():
+    reset_scene()
+    root = create_empty("prop_desert_station_arch")
+    sandstone = mat_hex("DesertStnWall", "#D8B47E", 0.88)
+    ochre_trim = mat_hex("DesertStnTrim", "#B1834C", 0.90)
+    dome_cream = mat_hex("DesertStnDome", "#E9D9B8", 0.84)
+    arch_glow = mat_hex("DesertStnGlow", "#FFBD63", 0.45, emission_hex="#FFBD63", emission_strength=1.25)
+    brass = mat_hex("DesertStnBrass", "#B68C3E", 0.42, metallic=0.65)
+
+    # Main station pavilion + deep foundation plinth down to z=-4.8m
+    make_box("StationPlinth", (13.4, 5.6, 4.8), (0.0, 0.0, -2.35), (0, 0, 0), ochre_trim, root, 0.04)
+    make_box("StationMain", (12.8, 5.0, 4.4), (0.0, 0.0, 2.2), (0, 0, 0), sandstone, root, 0.05)
+    make_box("UpperCornice", (13.3, 5.4, 0.42), (0.0, 0.0, 4.48), (0, 0, 0), ochre_trim, root, 0.03)
+    make_box("CanopyRoof", (13.2, 6.2, 0.26), (0.0, -0.35, 3.82), (0, 0, 0), ochre_trim, root, 0.02)
+
+    # 3 Arched trackside colonnade bays facing tracks (-Y)
+    for px in (-5.6, -2.1, 2.1, 5.6):
+        make_box(f"ArcadePier_{px}", (0.68, 0.72, 3.8), (px, -2.85, 1.9), (0, 0, 0), sandstone, root, 0.03)
+    for bay_x in (-3.85, 0.0, 3.85):
+        make_box(f"ArchGlow_{bay_x}", (2.4, 0.24, 2.7), (bay_x, -2.42, 1.45), (0, 0, 0), arch_glow, root, 0.02)
+        make_box(f"ArchHeader_{bay_x}", (3.2, 0.52, 0.65), (bay_x, -2.82, 3.38), (0, 0, 0), ochre_trim, root, 0.02)
+
+    # Central shallow ribbed dome + brass crescent finial
+    dome = make_icosphere("CentralDome", 2.55, 3, (1.05, 0.95, 0.78), (0.0, 0.2, 4.55), (0, 0, 0), dome_cream, root)
+    set_shading(dome, smooth=True)
+    make_cylinder("DomeDrum", 2.65, 0.85, 16, (0.0, 0.2, 4.78), (0, 0, 0), sandstone, root, 0.02, smooth=True)
+    make_cylinder("FinialSpire", 0.08, 1.15, 8, (0.0, 0.2, 6.85), (0, 0, 0), brass, root, 0.01, smooth=True)
+
+    # Crenelated parapet merlons + twin hanging brass veranda lanterns
+    for mx in (-5.4, -4.0, -2.6, 2.6, 4.0, 5.4):
+        make_box(f"ParapetMerlon_{mx}", (0.72, 0.36, 0.68), (mx, -2.45, 4.92), (0, 0, 0), sandstone, root, 0.02)
+    for lx in (-3.85, 3.85):
+        make_icosphere(f"VerandaLantern_{lx}", 0.20, 1, (0.9, 0.9, 1.3), (lx, -3.02, 3.25), (0, 0, 0), arch_glow, root)
+    return _export(root, "prop_desert_station_arch")
+
+
 BUILDERS = [
     build_tree_sakura_blossom,
     build_landmark_torii_gate,
@@ -697,6 +920,10 @@ BUILDERS = [
     build_landmark_desert_kasbah,
     build_landmark_chinese_pavilion,
     build_landmark_inca_terrace_ruin,
+    build_prop_felucca_sailboat,
+    build_prop_wooden_sampan_boat,
+    build_prop_rail_crossing_gate,
+    build_prop_desert_station_arch,
 ]
 
 
