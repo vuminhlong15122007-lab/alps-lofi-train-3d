@@ -1,0 +1,37 @@
+{
+  "shard_id": 9,
+  "shard_key": "shard_09",
+  "region_id": "norway_flam_fjord",
+  "region_title": "Norway: Flam Fjord & Aurora Waterfalls",
+  "status": "completed",
+  "completed_at_utc": "2026-12-16T09:20:16Z",
+  "worker_host": "devbox",
+  "renderer": "Official Blender 4.2 LTS Cycles Oil-Painting (Anisotropic Kuwahara + Canvas Impasto + AgX + OIDN)",
+  "expansion_model": {
+    "shard_num": 9,
+    "slug": "stone_mountain_watchtower",
+    "title": "Medieval Graubunden Stone Valley Watchtower",
+    "expected_glb": "models/glb/shard_09_stone_mountain_watchtower.glb",
+    "expected_blend": "models/blend/shard_09_stone_mountain_watchtower.blend"
+  },
+  "scenes_raytraced": 50,
+  "contact_sheet": "outputs/shard_09/shard_09_cycles_contact_sheet_50_scenes.jpg",
+  "hero_video_mp4": "outputs/shard_09/videos/scene_0401.mp4",
+  "qa_report": {
+    "shard_key": "shard_09",
+    "passed": true,
+    "keyframes_checked": 50,
+    "defective_keyframes": {},
+    "contact_sheet_issues": [],
+    "video_issues": [],
+    "video_meta": {
+      "duration_sec": 12.0,
+      "size_bytes": 11972224,
+      "codec": "h264",
+      "width": 1280,
+      "height": 720,
+      "fps": "30/1"
+    },
+    "expansion_glb_ok": true
+  }
+}
