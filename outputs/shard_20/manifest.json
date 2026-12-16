@@ -1,0 +1,37 @@
+{
+  "shard_id": 20,
+  "shard_key": "shard_20",
+  "region_id": "china_guilin_karst",
+  "region_title": "China: Guilin Misty Karst & Jade River",
+  "status": "completed",
+  "completed_at_utc": "2026-12-16T10:52:43Z",
+  "worker_host": "devbox",
+  "renderer": "Official Blender 4.2 LTS Cycles Oil-Painting (Anisotropic Kuwahara + Canvas Impasto + AgX + OIDN)",
+  "expansion_model": {
+    "shard_num": 20,
+    "slug": "coal_coaling_stage",
+    "title": "Timber & Steel Depot Coaling Stage with Hoist Derrick",
+    "expected_glb": "models/glb/shard_20_coal_coaling_stage.glb",
+    "expected_blend": "models/blend/shard_20_coal_coaling_stage.blend"
+  },
+  "scenes_raytraced": 50,
+  "contact_sheet": "outputs/shard_20/shard_20_cycles_contact_sheet_50_scenes.jpg",
+  "hero_video_mp4": "outputs/shard_20/videos/scene_0951.mp4",
+  "qa_report": {
+    "shard_key": "shard_20",
+    "passed": true,
+    "keyframes_checked": 50,
+    "defective_keyframes": {},
+    "contact_sheet_issues": [],
+    "video_issues": [],
+    "video_meta": {
+      "duration_sec": 12.0,
+      "size_bytes": 9167439,
+      "codec": "h264",
+      "width": 1280,
+      "height": 720,
+      "fps": "30/1"
+    },
+    "expansion_glb_ok": true
+  }
+}
