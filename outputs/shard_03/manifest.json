@@ -1,0 +1,37 @@
+{
+  "shard_id": 3,
+  "shard_key": "shard_03",
+  "region_id": "japan_fuji_sakura",
+  "region_title": "Japan: Mt. Fuji & Kyoto Sakura",
+  "status": "completed",
+  "completed_at_utc": "2026-12-16T10:18:08Z",
+  "worker_host": "devbox",
+  "renderer": "Official Blender 4.2 LTS Cycles Oil-Painting (Anisotropic Kuwahara + Canvas Impasto + AgX + OIDN)",
+  "expansion_model": {
+    "shard_num": 3,
+    "slug": "rotary_steam_snowplow",
+    "title": "Alpine Rotary Steam Snowplow Car",
+    "expected_glb": "models/glb/shard_03_rotary_steam_snowplow.glb",
+    "expected_blend": "models/blend/shard_03_rotary_steam_snowplow.blend"
+  },
+  "scenes_raytraced": 50,
+  "contact_sheet": "outputs/shard_03/shard_03_cycles_contact_sheet_50_scenes.jpg",
+  "hero_video_mp4": "outputs/shard_03/videos/scene_0101.mp4",
+  "qa_report": {
+    "shard_key": "shard_03",
+    "passed": true,
+    "keyframes_checked": 50,
+    "defective_keyframes": {},
+    "contact_sheet_issues": [],
+    "video_issues": [],
+    "video_meta": {
+      "duration_sec": 12.0,
+      "size_bytes": 16982925,
+      "codec": "h264",
+      "width": 1280,
+      "height": 720,
+      "fps": "30/1"
+    },
+    "expansion_glb_ok": true
+  }
+}
